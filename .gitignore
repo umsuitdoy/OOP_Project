@@ -1,0 +1,47 @@
+# Project planning drafts and working notes
+docs/plan/
+
+# .NET build output
+**/bin/
+**/obj/
+**/publish/
+**/TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.csproj.user
+
+# Agent workspace files
+.agents/
+# CodeGraph local index (auto-synced, machine-specific)
+.codegraph/
+docs/.obsidian/
+docs/Knowledge
+# Visual Studio / Rider generated files
+.vs/
+.idea/
+*.DotSettings.user
+
+# NuGet and local package caches
+packages/
+*.nupkg
+*.snupkg
+
+# Logs, dumps, and local runtime data
+logs/
+*.log
+*.dmp
+
+# Local publish archives
+*.zip
+
+# OS metadata
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
