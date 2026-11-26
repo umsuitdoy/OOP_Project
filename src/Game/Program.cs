@@ -1,41 +1,25 @@
-﻿
+﻿using Game.Presentation;
 using Raylib_cs;
 
 internal static class Program
 {
-    static void Main()
+    private static void Main()
     {
         const int screenWidth = 900;
         const int screenHeight = 600;
 
-        Raylib.InitWindow(
-            screenWidth,
-            screenHeight,
-            "Game"
-        );
-
+        Raylib.InitWindow(screenWidth, screenHeight, "Ring-Out Tactics - v0.1.0");
         Raylib.SetTargetFPS(60);
+
+        var controller = new GameSessionController();
 
         while (!Raylib.WindowShouldClose())
         {
+            controller.Update();
+
             Raylib.BeginDrawing();
-
-            Raylib.ClearBackground(Color.White);
-
-            Raylib.DrawText(
-                "Game is running!",
-                300, 200,
-                32,
-                Color.Black
-            );
-
-            Raylib.DrawText(
-                "Raylib-cs is working!",
-                300, 250,
-                20,
-                Color.DarkGray
-            );
-
+            Raylib.ClearBackground(new Color(30, 34, 42, 255));
+            controller.Draw();
             Raylib.EndDrawing();
         }
 
