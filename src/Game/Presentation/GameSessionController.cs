@@ -14,9 +14,11 @@ public class GameSessionController
     private readonly EntityFactory _entityFactory;
     private readonly BoardRenderer _boardRenderer;
     private readonly InputHandler _inputHandler;
-    private readonly Stack<IGameCommand> _undoStack = new();
+    private readonly CommandManager _commandManager = new();
+    private readonly WinConditionChecker _winConditionChecker = new();
     private GameState? _state;
     private Entity? _selectedEntity;
+    private string _currentMapId = "map1";
 
     public GameSessionController(
         IMapRepository mapRepository,
@@ -37,7 +39,11 @@ public class GameSessionController
 
     public void StartMatch(string mapId)
     {
-        _configProvider.GetGameConfig();
+        if (string.IsNullOrWhiteSpace(mapId))
+            throw new ArgumentException("Map id cannot be empty.", nameof(mapId));
+
+        _currentMapId = mapId;
+        var gameConfig = _configProvider.GetGameConfig();
         var mapDef = _mapRepository.LoadMap(mapId);
         var entities = new List<Entity>(mapDef.Spawns.Count);
 
@@ -49,8 +55,8 @@ public class GameSessionController
             entities.Add(_entityFactory.CreateEntity(entityId, spawn.TypeCode, spawn.Team, spawn.Position));
         }
 
-        _state = new GameState(mapDef.Map, entities);
-        _undoStack.Clear();
+        _state = new GameState(mapDef.Map, entities, gameConfig);
+        _commandManager.Clear();
         _selectedEntity = null;
     }
 
@@ -59,37 +65,69 @@ public class GameSessionController
         if (_state is null)
             return;
 
-        _selectedEntity = _state.GetAliveEntityAt(pos);
+        var entity = _state.GetAliveEntityAt(pos);
+        _selectedEntity = entity is not null && entity.Team == _state.TurnManager.CurrentTeam
+            ? entity
+            : null;
     }
 
     public bool TryMove(GridPosition target)
     {
-        if (_state is null || _selectedEntity is null)
+        if (_state is null || _selectedEntity is null || CheckWinCondition() != MatchResult.Ongoing)
             return false;
 
-        var command = new MoveCommand(_selectedEntity.Id, target);
-        if (!command.CanExecute(_state))
-            return false;
-
-        command.Execute(_state);
-        _undoStack.Push(command);
-        return true;
+        return _commandManager.ExecuteCommand(new MoveCommand(_selectedEntity.Id, target), _state);
     }
 
     public bool Undo()
     {
-        if (_state is null || _undoStack.Count == 0)
+        if (_state is null || CheckWinCondition() != MatchResult.Ongoing)
             return false;
 
-        var lastCommand = _undoStack.Pop();
-        lastCommand.Undo(_state);
-        return true;
+        return _commandManager.UndoLast(_state);
+    }
+
+    public void EndTurn()
+    {
+        if (_state is null || CheckWinCondition() != MatchResult.Ongoing)
+            return;
+
+        _commandManager.ExecuteCommand(new EndTurnCommand(), _state);
+        _selectedEntity = null;
+    }
+
+    public MatchResult CheckWinCondition()
+    {
+        if (_state is null)
+            return MatchResult.Ongoing;
+
+        return _winConditionChecker.Evaluate(_state);
+    }
+
+    public void Restart()
+    {
+        StartMatch(_currentMapId);
     }
 
     public void Update()
     {
         if (_state is null)
             return;
+
+        if (_inputHandler.IsRestartPressed())
+        {
+            Restart();
+            return;
+        }
+
+        if (CheckWinCondition() != MatchResult.Ongoing)
+            return;
+
+        if (_inputHandler.IsEndTurnPressed())
+        {
+            EndTurn();
+            return;
+        }
 
         if (_inputHandler.IsUndoPressed())
         {
@@ -118,6 +156,6 @@ public class GameSessionController
         if (_state is null)
             return;
 
-        _boardRenderer.Draw(_state, _selectedEntity);
+        _boardRenderer.Draw(_state, _selectedEntity, CheckWinCondition());
     }
 }

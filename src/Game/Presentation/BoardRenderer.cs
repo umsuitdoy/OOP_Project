@@ -23,11 +23,15 @@ public class BoardRenderer
         _tileSize = tileSize;
     }
 
-    public void Draw(GameState state, Entity? selectedEntity)
+    public void Draw(GameState state, Entity? selectedEntity, MatchResult matchResult = MatchResult.Ongoing)
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        Raylib.DrawText("Click unit -> Click green tile to move | Press [Z] to Undo", 20, 20, 20, Color.RayWhite);
+        string statusText =
+            $"Turn {state.TurnManager.TurnNumber} | Team: {state.TurnManager.CurrentTeam} | " +
+            $"AP: {state.TurnManager.RemainingTeamAP}/{state.TurnManager.MaxTeamAP} | " +
+            "[Z] Undo [Space] End Turn [R] Restart";
+        Raylib.DrawText(statusText, 20, 20, 18, Color.RayWhite);
 
         for (int r = 0; r < state.Map.Rows; r++)
         {
@@ -56,7 +60,9 @@ public class BoardRenderer
 
                 Raylib.DrawRectangleLines(x, y, _tileSize, _tileSize, Color.Gray);
 
-                if (selectedEntity is not null && new MoveCommand(selectedEntity.Id, pos).CanExecute(state))
+                if (matchResult == MatchResult.Ongoing
+                    && selectedEntity is not null
+                    && new MoveCommand(selectedEntity.Id, pos).CanExecute(state))
                 {
                     Raylib.DrawRectangle(x, y, _tileSize, _tileSize, new Color(80, 200, 120, 90));
                 }
@@ -80,8 +86,22 @@ public class BoardRenderer
                 Raylib.DrawCircleLines(cx, cy, radius + 3f, Color.Yellow);
             }
 
-            Raylib.DrawText(entity.Config.TypeCode, cx - 10, cy - 14, 16, Color.White);
-            Raylib.DrawText($"HP:{entity.CurrentHP}", cx - 20, cy + 4, 14, Color.White);
+            Raylib.DrawText(entity.Config.TypeCode, cx - 10, cy - 18, 15, Color.White);
+            Raylib.DrawText($"HP:{entity.CurrentHP}", cx - 20, cy - 2, 13, Color.White);
+            Raylib.DrawText($"AP:{entity.APUsedThisTurn}/{entity.GetEffectiveMaxAP()}", cx - 20, cy + 12, 12, Color.Yellow);
+        }
+
+        if (matchResult != MatchResult.Ongoing)
+        {
+            string resultText = matchResult switch
+            {
+                MatchResult.PlayerWin => "PLAYER WINS! Press [R] to Restart",
+                MatchResult.EnemyWin => "ENEMY WINS! Press [R] to Restart",
+                MatchResult.Draw => "DRAW! Press [R] to Restart",
+                _ => string.Empty
+            };
+
+            Raylib.DrawText(resultText, 20, 50, 22, Color.Gold);
         }
     }
 }

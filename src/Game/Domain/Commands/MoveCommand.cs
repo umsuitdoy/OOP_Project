@@ -5,6 +5,8 @@ namespace Game.Domain.Commands;
 
 public class MoveCommand : IGameCommand
 {
+    public const int MoveAPCost = 1;
+
     private readonly string _entityId;
     private readonly GridPosition _targetPosition;
     private GridPosition _previousPosition;
@@ -25,6 +27,9 @@ public class MoveCommand : IGameCommand
 
         var entity = state.GetEntityById(_entityId);
         if (entity is null || !entity.IsAlive)
+            return false;
+
+        if (!state.TurnManager.CanEntityAct(entity, MoveAPCost))
             return false;
 
         if (_targetPosition == entity.Position)
@@ -49,6 +54,9 @@ public class MoveCommand : IGameCommand
 
         var entity = state.GetEntityById(_entityId)!;
         _previousPosition = entity.Position;
+        if (!state.TurnManager.TrySpendAP(entity, MoveAPCost))
+            throw new InvalidOperationException("Failed to spend AP for MoveCommand.");
+
         entity.MoveTo(_targetPosition);
         _hasExecuted = true;
     }
@@ -61,7 +69,12 @@ public class MoveCommand : IGameCommand
             return;
 
         var entity = state.GetEntityById(_entityId);
-        entity?.MoveTo(_previousPosition);
+        if (entity is not null)
+        {
+            entity.MoveTo(_previousPosition);
+            state.TurnManager.RefundAP(entity, MoveAPCost);
+        }
+
         _hasExecuted = false;
     }
 }

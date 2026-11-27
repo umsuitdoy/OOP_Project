@@ -72,4 +72,41 @@ public class Entity
 
         IsAnchored = anchored;
     }
+
+    public int GetEffectiveMaxAP()
+        => Math.Max(0, Config.MaxAPPerTurn - (IsStunned ? 1 : 0));
+
+    public bool CanSpendAP(int cost)
+        => IsAlive && cost >= 0 && APUsedThisTurn + cost <= GetEffectiveMaxAP();
+
+    public void SpendAP(int cost)
+    {
+        if (cost < 0)
+            throw new ArgumentOutOfRangeException(nameof(cost), cost, "AP cost cannot be negative.");
+
+        if (!CanSpendAP(cost))
+            throw new InvalidOperationException($"Entity '{Id}' cannot spend {cost} AP.");
+
+        APUsedThisTurn += cost;
+    }
+
+    public void RefundAP(int cost)
+    {
+        if (cost < 0)
+            throw new ArgumentOutOfRangeException(nameof(cost), cost, "AP cost cannot be negative.");
+
+        APUsedThisTurn = Math.Max(0, APUsedThisTurn - cost);
+    }
+
+    public void OnTurnStarted()
+    {
+        APUsedThisTurn = 0;
+        IsAnchored = false;
+    }
+
+    public void OnTurnEnded()
+    {
+        IsStunned = false;
+        APUsedThisTurn = 0;
+    }
 }
