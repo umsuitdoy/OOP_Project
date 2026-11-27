@@ -1,0 +1,20 @@
+{
+  "mapId": "map1",
+  "name": "Crossroads Arena",
+  "rows": 6,
+  "cols": 6,
+  "layout": [
+    "O....O",
+    "..#...",
+    "......",
+    "......",
+    "...#..",
+    "O....O"
+  ],
+  "spawns": [
+    { "typeCode": "e1", "team": "Player", "row": 4, "col": 1 },
+    { "typeCode": "e2", "team": "Player", "row": 4, "col": 4 },
+    { "typeCode": "e1", "team": "Enemy", "row": 1, "col": 1 },
+    { "typeCode": "e2", "team": "Enemy", "row": 1, "col": 4 }
+  ]
+}

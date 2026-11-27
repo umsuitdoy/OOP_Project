@@ -14,8 +14,6 @@ docs/plan/
 
 # Agent workspace files
 .agents/
-# CodeGraph local index (auto-synced, machine-specific)
-.codegraph/
 docs/.obsidian/
 docs/Knowledge
 # Visual Studio / Rider generated files
