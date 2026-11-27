@@ -1,0 +1,26 @@
+[
+  {
+    "typeCode": "e1",
+    "displayName": "Gust Striker",
+    "maxHP": 3,
+    "moveRange": 2,
+    "maxAPPerTurn": 2,
+    "abilityCode": "gust_push"
+  },
+  {
+    "typeCode": "e2",
+    "displayName": "Anchor Bruiser",
+    "maxHP": 4,
+    "moveRange": 2,
+    "maxAPPerTurn": 2,
+    "abilityCode": "grapple_anchor"
+  },
+  {
+    "typeCode": "e3",
+    "displayName": "Stone Shaper",
+    "maxHP": 3,
+    "moveRange": 2,
+    "maxAPPerTurn": 2,
+    "abilityCode": "terraform"
+  }
+]

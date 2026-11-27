@@ -7,6 +7,7 @@ public class EntityConfig
     public int MaxHP { get; init; }
     public int MoveRange { get; init; }
     public int MaxAPPerTurn { get; init; } = 2;
+    public string AbilityCode { get; init; } = string.Empty;
 
     public void Validate()
     {
