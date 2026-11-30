@@ -23,15 +23,24 @@ public class BoardRenderer
         _tileSize = tileSize;
     }
 
-    public void Draw(GameState state, Entity? selectedEntity, MatchResult matchResult = MatchResult.Ongoing)
+    public void Draw(
+        GameState state,
+        Entity? selectedEntity,
+        bool isAbilityMode = false,
+        MatchResult matchResult = MatchResult.Ongoing)
     {
         ArgumentNullException.ThrowIfNull(state);
 
+        string modeText = isAbilityMode ? "ABILITY" : "MOVE";
+        string abilityText = selectedEntity?.PrimaryAbility is not null
+            ? $" | Ability: {selectedEntity.PrimaryAbility.Name}"
+            : string.Empty;
+
         string statusText =
             $"Turn {state.TurnManager.TurnNumber} | Team: {state.TurnManager.CurrentTeam} | " +
-            $"AP: {state.TurnManager.RemainingTeamAP}/{state.TurnManager.MaxTeamAP} | " +
-            "[Z] Undo [Space] End Turn [R] Restart";
-        Raylib.DrawText(statusText, 20, 20, 18, Color.RayWhite);
+            $"AP: {state.TurnManager.RemainingTeamAP}/{state.TurnManager.MaxTeamAP} | Mode: {modeText}{abilityText}";
+        Raylib.DrawText(statusText, 20, 16, 18, Color.RayWhite);
+        Raylib.DrawText("[1 / Right-Click] Ability  [Z] Undo  [Space] End Turn  [R] Restart", 20, 42, 15, Color.LightGray);
 
         for (int r = 0; r < state.Map.Rows; r++)
         {
@@ -47,6 +56,7 @@ public class BoardRenderer
                     NormalTile => Color.LightGray,
                     PillarTile => Color.DarkGray,
                     ChasmTile => new Color(20, 20, 35, 255),
+                    CrackedTile => new Color(155, 118, 83, 255),
                     _ => Color.LightGray
                 };
 
@@ -57,14 +67,32 @@ public class BoardRenderer
                     int inset = _tileSize / 5;
                     Raylib.DrawRectangle(x + inset, y + inset, _tileSize - inset * 2, _tileSize - inset * 2, Color.Gray);
                 }
+                else if (tile is CrackedTile)
+                {
+                    var crackColor = new Color(65, 45, 30, 255);
+                    Raylib.DrawLine(x + 8, y + 10, x + _tileSize / 2, y + _tileSize / 2, crackColor);
+                    Raylib.DrawLine(x + _tileSize / 2, y + _tileSize / 2, x + _tileSize - 10, y + _tileSize - 8, crackColor);
+                    Raylib.DrawLine(x + _tileSize - 12, y + 14, x + _tileSize / 2 - 4, y + _tileSize / 2 + 6, crackColor);
+                }
 
                 Raylib.DrawRectangleLines(x, y, _tileSize, _tileSize, Color.Gray);
 
-                if (matchResult == MatchResult.Ongoing
-                    && selectedEntity is not null
-                    && new MoveCommand(selectedEntity.Id, pos).CanExecute(state))
+                if (matchResult == MatchResult.Ongoing && selectedEntity is not null)
                 {
-                    Raylib.DrawRectangle(x, y, _tileSize, _tileSize, new Color(80, 200, 120, 90));
+                    if (isAbilityMode)
+                    {
+                        var ability = selectedEntity.PrimaryAbility;
+                        if (ability is not null
+                            && state.TurnManager.CanEntityAct(selectedEntity, ability.APCost)
+                            && ability.CanTarget(state, selectedEntity, pos))
+                        {
+                            Raylib.DrawRectangle(x, y, _tileSize, _tileSize, new Color(235, 110, 60, 110));
+                        }
+                    }
+                    else if (new MoveCommand(selectedEntity.Id, pos).CanExecute(state))
+                    {
+                        Raylib.DrawRectangle(x, y, _tileSize, _tileSize, new Color(80, 200, 120, 90));
+                    }
                 }
             }
         }
@@ -82,13 +110,24 @@ public class BoardRenderer
 
             if (entity == selectedEntity)
             {
-                Raylib.DrawCircleLines(cx, cy, radius + 4f, Color.Yellow);
-                Raylib.DrawCircleLines(cx, cy, radius + 3f, Color.Yellow);
+                Color selectColor = isAbilityMode ? Color.Orange : Color.Yellow;
+                Raylib.DrawCircleLines(cx, cy, radius + 4f, selectColor);
+                Raylib.DrawCircleLines(cx, cy, radius + 3f, selectColor);
             }
 
             Raylib.DrawText(entity.Config.TypeCode, cx - 10, cy - 18, 15, Color.White);
             Raylib.DrawText($"HP:{entity.CurrentHP}", cx - 20, cy - 2, 13, Color.White);
             Raylib.DrawText($"AP:{entity.APUsedThisTurn}/{entity.GetEffectiveMaxAP()}", cx - 20, cy + 12, 12, Color.Yellow);
+
+            if (entity.IsStunned)
+            {
+                Raylib.DrawText("STUN", x + 4, y + 3, 11, Color.Gold);
+            }
+
+            if (entity.IsAnchored)
+            {
+                Raylib.DrawText("ANCHOR", x + 4, y + _tileSize - 14, 11, Color.SkyBlue);
+            }
         }
 
         if (matchResult != MatchResult.Ongoing)
@@ -101,7 +140,7 @@ public class BoardRenderer
                 _ => string.Empty
             };
 
-            Raylib.DrawText(resultText, 20, 50, 22, Color.Gold);
+            Raylib.DrawText(resultText, 20, 520, 24, Color.Gold);
         }
     }
 }

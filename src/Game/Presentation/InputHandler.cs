@@ -44,6 +44,9 @@ public class InputHandler
         return new GridPosition(row, col);
     }
 
+    public bool IsToggleAbilityModePressed()
+        => Raylib.IsKeyPressed(KeyboardKey.One) || Raylib.IsMouseButtonPressed(MouseButton.Right);
+
     public bool IsUndoPressed() => Raylib.IsKeyPressed(KeyboardKey.Z);
 
     public bool IsEndTurnPressed()

@@ -6,15 +6,17 @@
   "layout": [
     "O....O",
     "..#...",
-    "......",
-    "......",
+    "..X.X.",
+    ".X....",
     "...#..",
     "O....O"
   ],
   "spawns": [
     { "typeCode": "e1", "team": "Player", "row": 4, "col": 1 },
+    { "typeCode": "e3", "team": "Player", "row": 4, "col": 2 },
     { "typeCode": "e2", "team": "Player", "row": 4, "col": 4 },
     { "typeCode": "e1", "team": "Enemy", "row": 1, "col": 1 },
+    { "typeCode": "e3", "team": "Enemy", "row": 1, "col": 3 },
     { "typeCode": "e2", "team": "Enemy", "row": 1, "col": 4 }
   ]
 }

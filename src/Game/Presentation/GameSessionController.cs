@@ -15,9 +15,11 @@ public class GameSessionController
     private readonly BoardRenderer _boardRenderer;
     private readonly InputHandler _inputHandler;
     private readonly CommandManager _commandManager = new();
+    private readonly PushResolver _pushResolver = new();
     private readonly WinConditionChecker _winConditionChecker = new();
     private GameState? _state;
     private Entity? _selectedEntity;
+    private bool _isAbilityMode;
     private string _currentMapId = "map1";
 
     public GameSessionController(
@@ -58,6 +60,7 @@ public class GameSessionController
         _state = new GameState(mapDef.Map, entities, gameConfig);
         _commandManager.Clear();
         _selectedEntity = null;
+        _isAbilityMode = false;
     }
 
     public void SelectEntity(GridPosition pos)
@@ -69,6 +72,7 @@ public class GameSessionController
         _selectedEntity = entity is not null && entity.Team == _state.TurnManager.CurrentTeam
             ? entity
             : null;
+        _isAbilityMode = false;
     }
 
     public bool TryMove(GridPosition target)
@@ -79,12 +83,35 @@ public class GameSessionController
         return _commandManager.ExecuteCommand(new MoveCommand(_selectedEntity.Id, target), _state);
     }
 
+    public bool TryUseAbility(GridPosition target)
+    {
+        if (_state is null || _selectedEntity is null || CheckWinCondition() != MatchResult.Ongoing)
+            return false;
+
+        bool executed = _commandManager.ExecuteCommand(
+            new UseAbilityCommand(_selectedEntity.Id, target, _pushResolver),
+            _state);
+
+        if (executed)
+        {
+            _isAbilityMode = false;
+        }
+
+        return executed;
+    }
+
     public bool Undo()
     {
         if (_state is null || CheckWinCondition() != MatchResult.Ongoing)
             return false;
 
-        return _commandManager.UndoLast(_state);
+        bool undone = _commandManager.UndoLast(_state);
+        if (undone)
+        {
+            _isAbilityMode = false;
+        }
+
+        return undone;
     }
 
     public void EndTurn()
@@ -94,6 +121,7 @@ public class GameSessionController
 
         _commandManager.ExecuteCommand(new EndTurnCommand(), _state);
         _selectedEntity = null;
+        _isAbilityMode = false;
     }
 
     public MatchResult CheckWinCondition()
@@ -135,9 +163,23 @@ public class GameSessionController
             return;
         }
 
+        if (_inputHandler.IsToggleAbilityModePressed()
+            && _selectedEntity is not null
+            && _selectedEntity.PrimaryAbility is not null)
+        {
+            _isAbilityMode = !_isAbilityMode;
+            return;
+        }
+
         var clickedPos = _inputHandler.TryGetClickedGridPosition(_state.Map.Rows, _state.Map.Cols);
         if (clickedPos is null)
             return;
+
+        if (_isAbilityMode && _selectedEntity is not null)
+        {
+            if (TryUseAbility(clickedPos.Value))
+                return;
+        }
 
         if (_state.GetAliveEntityAt(clickedPos.Value) is not null)
         {
@@ -145,7 +187,7 @@ public class GameSessionController
             return;
         }
 
-        if (_selectedEntity is not null)
+        if (_selectedEntity is not null && !_isAbilityMode)
         {
             TryMove(clickedPos.Value);
         }
@@ -156,6 +198,6 @@ public class GameSessionController
         if (_state is null)
             return;
 
-        _boardRenderer.Draw(_state, _selectedEntity, CheckWinCondition());
+        _boardRenderer.Draw(_state, _selectedEntity, _isAbilityMode, CheckWinCondition());
     }
 }
