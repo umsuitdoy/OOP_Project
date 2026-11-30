@@ -27,7 +27,8 @@ public class BoardRenderer
         GameState state,
         Entity? selectedEntity,
         bool isAbilityMode = false,
-        MatchResult matchResult = MatchResult.Ongoing)
+        MatchResult matchResult = MatchResult.Ongoing,
+        string? botName = null)
     {
         ArgumentNullException.ThrowIfNull(state);
 
@@ -35,12 +36,15 @@ public class BoardRenderer
         string abilityText = selectedEntity?.PrimaryAbility is not null
             ? $" | Ability: {selectedEntity.PrimaryAbility.Name}"
             : string.Empty;
+        string botText = string.IsNullOrWhiteSpace(botName)
+            ? string.Empty
+            : $" | Bot: {botName}";
 
         string statusText =
             $"Turn {state.TurnManager.TurnNumber} | Team: {state.TurnManager.CurrentTeam} | " +
-            $"AP: {state.TurnManager.RemainingTeamAP}/{state.TurnManager.MaxTeamAP} | Mode: {modeText}{abilityText}";
-        Raylib.DrawText(statusText, 20, 16, 18, Color.RayWhite);
-        Raylib.DrawText("[1 / Right-Click] Ability  [Z] Undo  [Space] End Turn  [R] Restart", 20, 42, 15, Color.LightGray);
+            $"AP: {state.TurnManager.RemainingTeamAP}/{state.TurnManager.MaxTeamAP} | Mode: {modeText}{abilityText}{botText}";
+        Raylib.DrawText(statusText, 20, 16, 17, Color.RayWhite);
+        Raylib.DrawText("[1/Right-Click] Ability  [Z] Undo  [Space] End Turn  [B] Switch Bot  [R] Restart", 20, 42, 15, Color.LightGray);
 
         for (int r = 0; r < state.Map.Rows; r++)
         {

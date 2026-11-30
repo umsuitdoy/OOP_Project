@@ -52,5 +52,7 @@ public class InputHandler
     public bool IsEndTurnPressed()
         => Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.Enter);
 
+    public bool IsToggleBotStrategyPressed() => Raylib.IsKeyPressed(KeyboardKey.B);
+
     public bool IsRestartPressed() => Raylib.IsKeyPressed(KeyboardKey.R);
 }

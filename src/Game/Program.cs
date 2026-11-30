@@ -28,12 +28,12 @@ internal static class Program
         const int screenWidth = 900;
         const int screenHeight = 600;
 
-        Raylib.InitWindow(screenWidth, screenHeight, "Ring-Out Tactics - v0.2.0");
+        Raylib.InitWindow(screenWidth, screenHeight, "Ring-Out Tactics - v0.3.0");
         Raylib.SetTargetFPS(60);
 
         while (!Raylib.WindowShouldClose())
         {
-            controller.Update();
+            controller.Update(Raylib.GetFrameTime());
 
             Raylib.BeginDrawing();
             Raylib.ClearBackground(new Color(30, 34, 42, 255));

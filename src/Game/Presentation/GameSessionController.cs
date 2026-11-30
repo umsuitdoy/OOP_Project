@@ -1,3 +1,4 @@
+using Game.Domain.Bot;
 using Game.Domain.Commands;
 using Game.Domain.Common;
 using Game.Domain.Entities;
@@ -9,6 +10,8 @@ namespace Game.Presentation;
 
 public class GameSessionController
 {
+    private const float BotActionDelaySeconds = 0.4f;
+
     private readonly IMapRepository _mapRepository;
     private readonly IConfigProvider _configProvider;
     private readonly EntityFactory _entityFactory;
@@ -17,9 +20,12 @@ public class GameSessionController
     private readonly CommandManager _commandManager = new();
     private readonly PushResolver _pushResolver = new();
     private readonly WinConditionChecker _winConditionChecker = new();
+    private IBotStrategy _botStrategy = new GreedyBotStrategy();
     private GameState? _state;
     private Entity? _selectedEntity;
     private bool _isAbilityMode;
+    private MatchResult _matchResult = MatchResult.Ongoing;
+    private float _botActionTimer;
     private string _currentMapId = "map1";
 
     public GameSessionController(
@@ -39,12 +45,14 @@ public class GameSessionController
         _boardRenderer = new BoardRenderer(originX, originY, tileSize);
     }
 
-    public void StartMatch(string mapId)
+    public void StartMatch(string mapId, IBotStrategy? botStrategy = null)
     {
         if (string.IsNullOrWhiteSpace(mapId))
             throw new ArgumentException("Map id cannot be empty.", nameof(mapId));
 
         _currentMapId = mapId;
+        _botStrategy = botStrategy ?? _botStrategy;
+
         var gameConfig = _configProvider.GetGameConfig();
         var mapDef = _mapRepository.LoadMap(mapId);
         var entities = new List<Entity>(mapDef.Spawns.Count);
@@ -61,6 +69,8 @@ public class GameSessionController
         _commandManager.Clear();
         _selectedEntity = null;
         _isAbilityMode = false;
+        _botActionTimer = 0f;
+        _matchResult = CheckWinCondition();
     }
 
     public void SelectEntity(GridPosition pos)
@@ -77,15 +87,21 @@ public class GameSessionController
 
     public bool TryMove(GridPosition target)
     {
-        if (_state is null || _selectedEntity is null || CheckWinCondition() != MatchResult.Ongoing)
+        if (_state is null || _selectedEntity is null || _matchResult != MatchResult.Ongoing)
             return false;
 
-        return _commandManager.ExecuteCommand(new MoveCommand(_selectedEntity.Id, target), _state);
+        bool executed = _commandManager.ExecuteCommand(new MoveCommand(_selectedEntity.Id, target), _state);
+        if (executed)
+        {
+            _matchResult = CheckWinCondition();
+        }
+
+        return executed;
     }
 
     public bool TryUseAbility(GridPosition target)
     {
-        if (_state is null || _selectedEntity is null || CheckWinCondition() != MatchResult.Ongoing)
+        if (_state is null || _selectedEntity is null || _matchResult != MatchResult.Ongoing)
             return false;
 
         bool executed = _commandManager.ExecuteCommand(
@@ -95,6 +111,7 @@ public class GameSessionController
         if (executed)
         {
             _isAbilityMode = false;
+            _matchResult = CheckWinCondition();
         }
 
         return executed;
@@ -102,13 +119,14 @@ public class GameSessionController
 
     public bool Undo()
     {
-        if (_state is null || CheckWinCondition() != MatchResult.Ongoing)
+        if (_state is null || _matchResult != MatchResult.Ongoing)
             return false;
 
         bool undone = _commandManager.UndoLast(_state);
         if (undone)
         {
             _isAbilityMode = false;
+            _matchResult = CheckWinCondition();
         }
 
         return undone;
@@ -116,12 +134,14 @@ public class GameSessionController
 
     public void EndTurn()
     {
-        if (_state is null || CheckWinCondition() != MatchResult.Ongoing)
+        if (_state is null || _matchResult != MatchResult.Ongoing)
             return;
 
         _commandManager.ExecuteCommand(new EndTurnCommand(), _state);
         _selectedEntity = null;
         _isAbilityMode = false;
+        _botActionTimer = 0f;
+        _matchResult = CheckWinCondition();
     }
 
     public MatchResult CheckWinCondition()
@@ -134,10 +154,10 @@ public class GameSessionController
 
     public void Restart()
     {
-        StartMatch(_currentMapId);
+        StartMatch(_currentMapId, _botStrategy);
     }
 
-    public void Update()
+    public void Update(float deltaTime)
     {
         if (_state is null)
             return;
@@ -148,8 +168,21 @@ public class GameSessionController
             return;
         }
 
-        if (CheckWinCondition() != MatchResult.Ongoing)
+        if (_inputHandler.IsToggleBotStrategyPressed())
+        {
+            _botStrategy = _botStrategy is GreedyBotStrategy
+                ? new RandomBotStrategy()
+                : new GreedyBotStrategy();
+        }
+
+        if (_matchResult != MatchResult.Ongoing)
             return;
+
+        if (_state.TurnManager.CurrentTeam == TeamType.Enemy)
+        {
+            ExecuteBotTurn(deltaTime);
+            return;
+        }
 
         if (_inputHandler.IsEndTurnPressed())
         {
@@ -193,11 +226,38 @@ public class GameSessionController
         }
     }
 
+    private void ExecuteBotTurn(float deltaTime)
+    {
+        if (_state is null || _matchResult != MatchResult.Ongoing)
+            return;
+
+        _botActionTimer += deltaTime;
+        if (_botActionTimer < BotActionDelaySeconds)
+            return;
+
+        _botActionTimer = 0f;
+
+        if (_state.TurnManager.RemainingTeamAP <= 0)
+        {
+            EndTurn();
+            return;
+        }
+
+        var cmd = _botStrategy.ChooseNextAction(_state, _pushResolver);
+        if (cmd is null || !_commandManager.ExecuteCommand(cmd, _state))
+        {
+            EndTurn();
+            return;
+        }
+
+        _matchResult = CheckWinCondition();
+    }
+
     public void Draw()
     {
         if (_state is null)
             return;
 
-        _boardRenderer.Draw(_state, _selectedEntity, _isAbilityMode, CheckWinCondition());
+        _boardRenderer.Draw(_state, _selectedEntity, _isAbilityMode, _matchResult, _botStrategy.Name);
     }
 }
