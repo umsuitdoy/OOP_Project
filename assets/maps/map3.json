@@ -1,0 +1,23 @@
+{
+  "mapId": "map3",
+  "name": "Shattered Island",
+  "rows": 7,
+  "cols": 7,
+  "layout": [
+    "OO...OO",
+    "O..#..O",
+    "..X.X..",
+    ".#...#.",
+    "..X.X..",
+    "O..#..O",
+    "OO...OO"
+  ],
+  "spawns": [
+    { "typeCode": "e1", "team": "Player", "row": 5, "col": 2 },
+    { "typeCode": "e2", "team": "Player", "row": 5, "col": 4 },
+    { "typeCode": "e3", "team": "Player", "row": 4, "col": 3 },
+    { "typeCode": "e1", "team": "Enemy", "row": 1, "col": 2 },
+    { "typeCode": "e2", "team": "Enemy", "row": 1, "col": 4 },
+    { "typeCode": "e3", "team": "Enemy", "row": 2, "col": 3 }
+  ]
+}

@@ -99,6 +99,7 @@ GameProject/
         └── Presentation/                # Tầng Hiển thị & Điều phối
             ├── GameSessionController.cs # Điều phối phiên chơi, nhận sự kiện điều khiển và gọi Command
             ├── InputHandler.cs          # Chuyển đổi tọa độ chuột/bàn phím thành thao tác lưới (Row, Col)
+            ├── UiFont.cs                # Nạp font TrueType (.ttf) có mipmap/Trilinear và fallback về font mặc định
             ├── BoardRenderer.cs         # Kết xuất lưới bản đồ, thực thể và đường dự báo lực đẩy
             ├── HudRenderer.cs           # Kết xuất thông tin lượt, AP, HP và trạng thái kết thúc
             └── Vfx/
@@ -249,5 +250,5 @@ Cơ chế xử lý lực đẩy hoạt động tất định theo từng bước
 
 * **`GameSessionController`**: Giữ tham chiếu tới `GameState`, `CommandManager`, `IBotStrategy` và điều phối các thao tác nghiệp vụ chính (`StartMatch`, `SelectEntity`, `TryMove`, `TryUseAbility`, `Undo`, `EndTurn`, `Restart`).
 * **`InputHandler`**: Ánh xạ tọa độ chuột trên cửa sổ Raylib sang tọa độ lưới `GridPosition` dựa trên kích thước ô và lề bản đồ.
-* **`BoardRenderer`** và **`HudRenderer`**: Đọc dữ liệu chỉ đọc từ `GameState` và `PushResolutionResult` để vẽ lưới, thực thể, đường dự báo và thông số trận đấu mà không trực tiếp thay đổi trạng thái nghiệp vụ.
+* **`BoardRenderer`** và **`HudRenderer`**: Đọc dữ liệu chỉ đọc từ `GameState` và `PushResolutionResult` để vẽ lưới, thực thể, đường dự báo và thông số trận đấu mà không trực tiếp thay đổi trạng thái nghiệp vụ; sử dụng chung **`UiFont`** (`assets/fonts/ui.ttf`, lọc `TextureFilter.Trilinear` + mipmaps, bật khử răng cưa `ConfigFlags.Msaa4xHint`) để hiển thị chữ và hình khối sắc nét.
 * **`SpriteSheetAnimator`**: Đăng ký lắng nghe `GameEventBus` để nạp và chạy các khung hình hiệu ứng đồ họa từ thư mục `assets/vfx/` với chế độ lọc `TextureFilter.Point`.

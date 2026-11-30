@@ -27,6 +27,9 @@ public class InputHandler
         return GetGridPositionFromScreen(Raylib.GetMouseX(), Raylib.GetMouseY(), rows, cols);
     }
 
+    public GridPosition? GetHoveredGridPosition(int rows, int cols)
+        => GetGridPositionFromScreen(Raylib.GetMouseX(), Raylib.GetMouseY(), rows, cols);
+
     public GridPosition? GetGridPositionFromScreen(int mouseX, int mouseY, int rows, int cols)
     {
         int localX = mouseX - BoardOriginX;
@@ -53,6 +56,20 @@ public class InputHandler
         => Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.Enter);
 
     public bool IsToggleBotStrategyPressed() => Raylib.IsKeyPressed(KeyboardKey.B);
+
+    public bool IsSwitchMapPressed() => Raylib.IsKeyPressed(KeyboardKey.M);
+
+    public string? TryGetDirectMapSelection()
+    {
+        if (Raylib.IsKeyPressed(KeyboardKey.F1))
+            return "map1";
+        if (Raylib.IsKeyPressed(KeyboardKey.F2))
+            return "map2";
+        if (Raylib.IsKeyPressed(KeyboardKey.F3))
+            return "map3";
+
+        return null;
+    }
 
     public bool IsRestartPressed() => Raylib.IsKeyPressed(KeyboardKey.R);
 }

@@ -25,6 +25,8 @@ public class AssetPathResolver
 
     public string GetVfxPath(string fileName) => GetAssetFilePath("vfx", fileName, nameof(fileName));
 
+    public string GetFontPath(string fileName) => GetAssetFilePath("fonts", fileName, nameof(fileName));
+
     private string GetAssetFilePath(string subfolder, string fileName, string paramName)
     {
         if (string.IsNullOrWhiteSpace(fileName))

@@ -1,0 +1,21 @@
+{
+  "mapId": "map2",
+  "name": "Twin Bridges (5x8)",
+  "rows": 5,
+  "cols": 8,
+  "layout": [
+    "O..OO..O",
+    "..X..X..",
+    "..#OO#..",
+    "..X..X..",
+    "O..OO..O"
+  ],
+  "spawns": [
+    { "typeCode": "e1", "team": "Player", "row": 1, "col": 1 },
+    { "typeCode": "e2", "team": "Player", "row": 2, "col": 0 },
+    { "typeCode": "e3", "team": "Player", "row": 3, "col": 1 },
+    { "typeCode": "e1", "team": "Enemy", "row": 1, "col": 6 },
+    { "typeCode": "e2", "team": "Enemy", "row": 2, "col": 7 },
+    { "typeCode": "e3", "team": "Enemy", "row": 3, "col": 6 }
+  ]
+}

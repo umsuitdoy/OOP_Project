@@ -5,6 +5,8 @@ using Game.Domain.Entities;
 using Game.Domain.Mechanics;
 using Game.Domain.Ports;
 using Game.Infrastructure;
+using Game.Presentation.Vfx;
+using Raylib_cs;
 
 namespace Game.Presentation;
 
@@ -16,33 +18,38 @@ public class GameSessionController
     private readonly IConfigProvider _configProvider;
     private readonly EntityFactory _entityFactory;
     private readonly BoardRenderer _boardRenderer;
+    private readonly HudRenderer _hudRenderer;
     private readonly InputHandler _inputHandler;
+    private readonly SpriteSheetAnimator? _vfxAnimator;
     private readonly CommandManager _commandManager = new();
     private readonly PushResolver _pushResolver = new();
     private readonly WinConditionChecker _winConditionChecker = new();
+
     private IBotStrategy _botStrategy = new GreedyBotStrategy();
     private GameState? _state;
     private Entity? _selectedEntity;
     private bool _isAbilityMode;
+    private PushResolutionResult? _currentPreview;
     private MatchResult _matchResult = MatchResult.Ongoing;
     private float _botActionTimer;
     private string _currentMapId = "map1";
+    private string _currentMapName = "map1";
 
     public GameSessionController(
         IMapRepository mapRepository,
         IConfigProvider configProvider,
-        EntityFactory entityFactory)
+        EntityFactory entityFactory,
+        SpriteSheetAnimator? vfxAnimator = null,
+        UiFont? uiFont = null)
     {
         _mapRepository = mapRepository ?? throw new ArgumentNullException(nameof(mapRepository));
         _configProvider = configProvider ?? throw new ArgumentNullException(nameof(configProvider));
         _entityFactory = entityFactory ?? throw new ArgumentNullException(nameof(entityFactory));
+        _vfxAnimator = vfxAnimator;
 
-        const int originX = 150;
-        const int originY = 80;
-        const int tileSize = 72;
-
-        _inputHandler = new InputHandler(originX, originY, tileSize);
-        _boardRenderer = new BoardRenderer(originX, originY, tileSize);
+        _inputHandler = new InputHandler();
+        _boardRenderer = new BoardRenderer(uiFont: uiFont);
+        _hudRenderer = new HudRenderer(uiFont);
     }
 
     public void StartMatch(string mapId, IBotStrategy? botStrategy = null)
@@ -50,13 +57,21 @@ public class GameSessionController
         if (string.IsNullOrWhiteSpace(mapId))
             throw new ArgumentException("Map id cannot be empty.", nameof(mapId));
 
+        if (_state is not null && _vfxAnimator is not null)
+        {
+            _state.EventBus.Unsubscribe(_vfxAnimator);
+        }
+
+        _vfxAnimator?.Clear();
+
         _currentMapId = mapId;
         _botStrategy = botStrategy ?? _botStrategy;
 
         var gameConfig = _configProvider.GetGameConfig();
         var mapDef = _mapRepository.LoadMap(mapId);
-        var entities = new List<Entity>(mapDef.Spawns.Count);
+        _currentMapName = mapDef.Name;
 
+        var entities = new List<Entity>(mapDef.Spawns.Count);
         for (int i = 0; i < mapDef.Spawns.Count; i++)
         {
             var spawn = mapDef.Spawns[i];
@@ -66,11 +81,44 @@ public class GameSessionController
         }
 
         _state = new GameState(mapDef.Map, entities, gameConfig);
+        if (_vfxAnimator is not null)
+        {
+            _state.EventBus.Subscribe(_vfxAnimator);
+        }
+
+        UpdateBoardLayout(mapDef.Map.Rows, mapDef.Map.Cols);
+
         _commandManager.Clear();
         _selectedEntity = null;
         _isAbilityMode = false;
+        _currentPreview = null;
         _botActionTimer = 0f;
         _matchResult = CheckWinCondition();
+    }
+
+    public void UpdateBoardLayout(int rows, int cols)
+    {
+        if (rows <= 0 || cols <= 0)
+            return;
+
+        int screenWidth = Raylib.IsWindowReady() ? Raylib.GetScreenWidth() : 900;
+        int screenHeight = Raylib.IsWindowReady() ? Raylib.GetScreenHeight() : 600;
+        int panelWidth = HudRenderer.GetPanelWidth(screenWidth);
+
+        const int padding = 20;
+        int areaWidth = Math.Max(160, screenWidth - panelWidth - padding * 2);
+        int areaHeight = Math.Max(160, screenHeight - padding * 2);
+
+        int tileSize = Math.Clamp(Math.Min(areaWidth / cols, areaHeight / rows), 28, 160);
+        int originX = padding + (areaWidth - cols * tileSize) / 2;
+        int originY = padding + (areaHeight - rows * tileSize) / 2;
+
+        _inputHandler.BoardOriginX = originX;
+        _inputHandler.BoardOriginY = originY;
+        _inputHandler.TileSize = tileSize;
+
+        _boardRenderer.SetBoardLayout(originX, originY, tileSize);
+        _vfxAnimator?.SetBoardLayout(originX, originY, tileSize);
     }
 
     public void SelectEntity(GridPosition pos)
@@ -83,6 +131,7 @@ public class GameSessionController
             ? entity
             : null;
         _isAbilityMode = false;
+        _currentPreview = null;
     }
 
     public bool TryMove(GridPosition target)
@@ -99,6 +148,27 @@ public class GameSessionController
         return executed;
     }
 
+    public PushResolutionResult? PreviewAbility(GridPosition hoverTarget)
+    {
+        if (_state is null
+            || _matchResult != MatchResult.Ongoing
+            || _state.TurnManager.CurrentTeam != TeamType.Player
+            || !_isAbilityMode
+            || _selectedEntity?.PrimaryAbility is null)
+        {
+            return null;
+        }
+
+        var ability = _selectedEntity.PrimaryAbility;
+        if (!_state.TurnManager.CanEntityAct(_selectedEntity, ability.APCost))
+            return null;
+
+        if (!ability.CanTarget(_state, _selectedEntity, hoverTarget))
+            return null;
+
+        return ability.Preview(_state, _selectedEntity, hoverTarget, _pushResolver);
+    }
+
     public bool TryUseAbility(GridPosition target)
     {
         if (_state is null || _selectedEntity is null || _matchResult != MatchResult.Ongoing)
@@ -111,6 +181,7 @@ public class GameSessionController
         if (executed)
         {
             _isAbilityMode = false;
+            _currentPreview = null;
             _matchResult = CheckWinCondition();
         }
 
@@ -126,6 +197,7 @@ public class GameSessionController
         if (undone)
         {
             _isAbilityMode = false;
+            _currentPreview = null;
             _matchResult = CheckWinCondition();
         }
 
@@ -140,6 +212,7 @@ public class GameSessionController
         _commandManager.ExecuteCommand(new EndTurnCommand(), _state);
         _selectedEntity = null;
         _isAbilityMode = false;
+        _currentPreview = null;
         _botActionTimer = 0f;
         _matchResult = CheckWinCondition();
     }
@@ -162,6 +235,13 @@ public class GameSessionController
         if (_state is null)
             return;
 
+        if (Raylib.IsWindowReady() && Raylib.IsWindowResized())
+        {
+            UpdateBoardLayout(_state.Map.Rows, _state.Map.Cols);
+        }
+
+        _vfxAnimator?.Update(deltaTime);
+
         if (_inputHandler.IsRestartPressed())
         {
             Restart();
@@ -175,14 +255,23 @@ public class GameSessionController
                 : new GreedyBotStrategy();
         }
 
-        if (_matchResult != MatchResult.Ongoing)
+        if (HandleMapSwitching())
             return;
+
+        if (_matchResult != MatchResult.Ongoing)
+        {
+            _currentPreview = null;
+            return;
+        }
 
         if (_state.TurnManager.CurrentTeam == TeamType.Enemy)
         {
+            _currentPreview = null;
             ExecuteBotTurn(deltaTime);
             return;
         }
+
+        UpdateAbilityPreview();
 
         if (_inputHandler.IsEndTurnPressed())
         {
@@ -201,6 +290,7 @@ public class GameSessionController
             && _selectedEntity.PrimaryAbility is not null)
         {
             _isAbilityMode = !_isAbilityMode;
+            UpdateAbilityPreview();
             return;
         }
 
@@ -226,7 +316,7 @@ public class GameSessionController
         }
     }
 
-    private void ExecuteBotTurn(float deltaTime)
+    public void ExecuteBotTurn(float deltaTime)
     {
         if (_state is null || _matchResult != MatchResult.Ongoing)
             return;
@@ -258,6 +348,57 @@ public class GameSessionController
         if (_state is null)
             return;
 
-        _boardRenderer.Draw(_state, _selectedEntity, _isAbilityMode, _matchResult, _botStrategy.Name);
+        _boardRenderer.Draw(_state, _selectedEntity, _isAbilityMode, _currentPreview, _matchResult);
+        _vfxAnimator?.Draw();
+        _hudRenderer.Draw(_state, _selectedEntity, _isAbilityMode, _currentMapName, _botStrategy.Name, _matchResult);
+    }
+
+    private void UpdateAbilityPreview()
+    {
+        if (_state is null || !_isAbilityMode)
+        {
+            _currentPreview = null;
+            return;
+        }
+
+        var hovered = _inputHandler.GetHoveredGridPosition(_state.Map.Rows, _state.Map.Cols);
+        _currentPreview = hovered is not null ? PreviewAbility(hovered.Value) : null;
+    }
+
+    private bool HandleMapSwitching()
+    {
+        string? directMapId = _inputHandler.TryGetDirectMapSelection();
+        if (directMapId is not null)
+        {
+            var available = _mapRepository.GetAvailableMapIds();
+            if (available.Contains(directMapId, StringComparer.OrdinalIgnoreCase))
+            {
+                StartMatch(directMapId, _botStrategy);
+                return true;
+            }
+        }
+
+        if (_inputHandler.IsSwitchMapPressed())
+        {
+            var available = _mapRepository.GetAvailableMapIds();
+            if (available.Count > 0)
+            {
+                int currentIndex = -1;
+                for (int i = 0; i < available.Count; i++)
+                {
+                    if (string.Equals(available[i], _currentMapId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        currentIndex = i;
+                        break;
+                    }
+                }
+
+                string nextMapId = available[(currentIndex + 1) % available.Count];
+                StartMatch(nextMapId, _botStrategy);
+                return true;
+            }
+        }
+
+        return false;
     }
 }
