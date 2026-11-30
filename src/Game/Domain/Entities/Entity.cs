@@ -1,4 +1,5 @@
 using Game.Domain.Common;
+using Game.Domain.Entities.Abilities;
 using Game.Domain.Mechanics;
 
 namespace Game.Domain.Entities;
@@ -8,6 +9,7 @@ public class Entity
     public string Id { get; }
     public EntityConfig Config { get; }
     public TeamType Team { get; }
+    public IAbility? PrimaryAbility { get; }
 
     public int CurrentHP { get; private set; }
     public GridPosition Position { get; private set; }
@@ -18,7 +20,12 @@ public class Entity
 
     public bool IsAlive => !IsRingedOut && CurrentHP > 0;
 
-    public Entity(string id, EntityConfig config, TeamType team, GridPosition startPosition)
+    public Entity(
+        string id,
+        EntityConfig config,
+        TeamType team,
+        GridPosition startPosition,
+        IAbility? primaryAbility = null)
     {
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Entity id cannot be empty.", nameof(id));
@@ -29,6 +36,7 @@ public class Entity
         Id = id;
         Config = config;
         Team = team;
+        PrimaryAbility = primaryAbility;
         CurrentHP = config.MaxHP;
         Position = startPosition;
     }

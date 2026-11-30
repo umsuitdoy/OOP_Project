@@ -27,4 +27,27 @@ public static class DirectionExtensions
         Direction.Right => Direction.Left,
         _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "Unsupported direction.")
     };
+
+    public static Direction? TryGetCardinalDirection(GridPosition from, GridPosition to)
+    {
+        if (from.Row == to.Row)
+        {
+            if (to.Col > from.Col)
+                return Direction.Right;
+            if (to.Col < from.Col)
+                return Direction.Left;
+            return null;
+        }
+
+        if (from.Col == to.Col)
+        {
+            if (to.Row > from.Row)
+                return Direction.Down;
+            if (to.Row < from.Row)
+                return Direction.Up;
+            return null;
+        }
+
+        return null;
+    }
 }

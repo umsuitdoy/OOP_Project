@@ -103,6 +103,7 @@ public class JsonMapRepository : IMapRepository
             '.' => new NormalTile(pos),
             '#' => new PillarTile(pos),
             'O' => new ChasmTile(pos),
+            'X' => new CrackedTile(pos),
             _ => throw new DataLoadException($"Lỗi nạp bản đồ tại '{path}': Ký tự ô '{symbol}' tại ({pos.Row}, {pos.Col}) của bản đồ '{mapId}' không hợp lệ.")
         };
     }

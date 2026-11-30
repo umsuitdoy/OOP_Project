@@ -1,5 +1,6 @@
 using Game.Domain.Common;
 using Game.Domain.Entities;
+using Game.Domain.Entities.Abilities;
 using Game.Domain.Ports;
 
 namespace Game.Infrastructure;
@@ -16,6 +17,18 @@ public class EntityFactory
     public Entity CreateEntity(string id, string typeCode, TeamType team, GridPosition spawnPosition)
     {
         var config = _configProvider.GetEntityConfig(typeCode);
-        return new Entity(id, config, team, spawnPosition);
+        var ability = CreateAbility(config.AbilityCode);
+        return new Entity(id, config, team, spawnPosition, ability);
+    }
+
+    private static IAbility CreateAbility(string abilityCode)
+    {
+        return abilityCode switch
+        {
+            "gust_push" => new GustPushAbility(),
+            "grapple_anchor" => new GrappleAnchorAbility(),
+            "terraform" => new TerraformAbility(),
+            _ => throw new DataLoadException($"Unknown abilityCode '{abilityCode}'.")
+        };
     }
 }
