@@ -1,6 +1,7 @@
 using Game.Domain.Board;
 using Game.Domain.Common;
 using Game.Domain.Entities;
+using Game.Domain.Events;
 using Game.Domain.Ports;
 
 namespace Game.Domain.Mechanics;
@@ -13,8 +14,9 @@ public class GameState
     public IReadOnlyList<Entity> Entities => _entities;
     public TurnManager TurnManager { get; }
     public GameConfig Config { get; }
+    public GameEventBus EventBus { get; }
 
-    public GameState(GridMap map, IEnumerable<Entity> entities, GameConfig config)
+    public GameState(GridMap map, IEnumerable<Entity> entities, GameConfig config, GameEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(entities);
@@ -25,6 +27,7 @@ public class GameState
         _entities = new List<Entity>(entities);
         Config = config;
         TurnManager = new TurnManager(config.TeamAP);
+        EventBus = eventBus ?? new GameEventBus();
     }
 
     public Entity? GetAliveEntityAt(GridPosition position)
@@ -38,4 +41,41 @@ public class GameState
 
     public IEnumerable<Entity> GetAliveEntities(TeamType team)
         => _entities.Where(e => e.IsAlive && e.Team == team);
+
+    public GameStateSnapshot CreateSnapshot()
+    {
+        var entitySnapshots = _entities.Select(e => new EntitySnapshot(
+            e.Id,
+            e.Position,
+            e.CurrentHP,
+            e.APUsedThisTurn,
+            e.IsRingedOut,
+            e.IsStunned,
+            e.IsAnchored));
+
+        return new GameStateSnapshot(
+            Map.Clone(),
+            entitySnapshots,
+            TurnManager.CurrentTeam,
+            TurnManager.RemainingTeamAP,
+            TurnManager.TurnNumber);
+    }
+
+    public void Restore(GameStateSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        Map = snapshot.MapClone.Clone();
+
+        var snapshotById = snapshot.EntitySnapshots.ToDictionary(s => s.Id);
+        foreach (var entity in _entities)
+        {
+            if (snapshotById.TryGetValue(entity.Id, out var entitySnapshot))
+            {
+                entity.RestoreFromSnapshot(entitySnapshot);
+            }
+        }
+
+        TurnManager.Restore(snapshot.CurrentTeam, snapshot.RemainingTeamAP, snapshot.TurnNumber);
+    }
 }

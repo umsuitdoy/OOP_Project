@@ -1,4 +1,5 @@
 using Game.Domain.Common;
+using Game.Domain.Mechanics;
 
 namespace Game.Domain.Entities;
 
@@ -108,5 +109,17 @@ public class Entity
     {
         IsStunned = false;
         APUsedThisTurn = 0;
+    }
+
+    internal void RestoreFromSnapshot(EntitySnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        Position = snapshot.Position;
+        CurrentHP = snapshot.CurrentHP;
+        APUsedThisTurn = snapshot.APUsedThisTurn;
+        IsRingedOut = snapshot.IsRingedOut;
+        IsStunned = snapshot.IsStunned;
+        IsAnchored = snapshot.IsAnchored;
     }
 }
