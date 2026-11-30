@@ -1,4 +1,6 @@
 using Game.Domain.Common;
+using Game.Domain.Entities;
+using Game.Domain.Mechanics;
 
 namespace Game.Domain.Board.Tiles;
 
@@ -12,6 +14,10 @@ public abstract class Tile
     protected Tile(GridPosition position)
     {
         Position = position;
+    }
+
+    public virtual void OnUnitPushedInto(Entity unit, GameState state, ref int remainingPushDistance)
+    {
     }
 
     public abstract Tile Clone();
