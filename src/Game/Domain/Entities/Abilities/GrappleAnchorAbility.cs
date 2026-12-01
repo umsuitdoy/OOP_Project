@@ -5,8 +5,6 @@ namespace Game.Domain.Entities.Abilities;
 
 public class GrappleAnchorAbility : IAbility
 {
-    public const int PullDistance = 2;
-
     public string Code => "grapple_anchor";
     public string Name => "Grapple & Anchor";
     public int APCost => 1;
@@ -17,7 +15,14 @@ public class GrappleAnchorAbility : IAbility
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(caster);
 
-        return TryResolveTarget(state, caster, target, out _, out _);
+        var targets = AbilityHelpers.GetOrthogonalUnitTargets(
+            caster,
+            state,
+            caster.Config.AbilityRangeMin,
+            caster.Config.AbilityRangeMax,
+            includeSelf: true);
+
+        return targets.Contains(target);
     }
 
     public PushResolutionResult? Execute(
@@ -30,15 +35,37 @@ public class GrappleAnchorAbility : IAbility
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(pushResolver);
 
-        if (!TryResolveTarget(state, caster, target, out var direction, out var victim))
+        if (!CanTarget(state, caster, target))
             throw new InvalidOperationException("GrappleAnchorAbility cannot target the specified position.");
 
         caster.SetAnchored(true);
+        var result = new PushResolutionResult();
 
-        if (victim is null)
-            return null;
+        if (target == caster.Position)
+            return result;
 
-        return pushResolver.ResolvePush(state, victim, direction.Opposite(), PullDistance);
+        var victim = state.GetAliveEntityAt(target)!;
+        var pullDirection = DirectionExtensions.TryGetCardinalDirection(target, caster.Position)!.Value;
+
+        if (caster.Config.AbilityDamage > 0 && victim.Team != caster.Team)
+        {
+            victim.TakeDamage(caster.Config.AbilityDamage);
+            result.DamagedEntityIds.Add(victim.Id);
+        }
+
+        if (victim.IsAlive && caster.Config.PushDistance > 0)
+        {
+            pushResolver.ResolvePush(
+                state,
+                victim,
+                pullDirection,
+                caster.Config.PushDistance,
+                canTransferMomentum: true,
+                stopBeforeUnit: caster,
+                existingResult: result);
+        }
+
+        return result;
     }
 
     public PushResolutionResult? Preview(
@@ -47,51 +74,6 @@ public class GrappleAnchorAbility : IAbility
         GridPosition target,
         PushResolver pushResolver)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(caster);
-        ArgumentNullException.ThrowIfNull(pushResolver);
-
-        if (!TryResolveTarget(state, caster, target, out var direction, out var victim) || victim is null)
-            return null;
-
-        bool wasAnchored = caster.IsAnchored;
-        caster.SetAnchored(true);
-        try
-        {
-            return pushResolver.SimulatePush(state, victim, direction.Opposite(), PullDistance);
-        }
-        finally
-        {
-            caster.SetAnchored(wasAnchored);
-        }
-    }
-
-    private bool TryResolveTarget(
-        GameState state,
-        Entity caster,
-        GridPosition target,
-        out Direction direction,
-        out Entity? victim)
-    {
-        direction = default;
-        victim = null;
-
-        if (!caster.IsAlive || !state.Map.IsInsideBounds(target))
-            return false;
-
-        if (target == caster.Position)
-            return true;
-
-        var cardinalDirection = DirectionExtensions.TryGetCardinalDirection(caster.Position, target);
-        if (cardinalDirection is null || caster.Position.ManhattanDistanceTo(target) > Range)
-            return false;
-
-        var targetEntity = state.GetAliveEntityAt(target);
-        if (targetEntity is null || targetEntity.Id == caster.Id)
-            return false;
-
-        direction = cardinalDirection.Value;
-        victim = targetEntity;
-        return true;
+        return AbilityHelpers.SimulatePreview(this, state, caster, target, pushResolver);
     }
 }

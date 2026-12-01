@@ -122,7 +122,7 @@ public class HudRenderer
                 var ab = selectedEntity.PrimaryAbility;
                 DrawText($"Skill: {ab.Name}", x, y, 15, Color.RayWhite);
                 y += 19;
-                DrawText($"Cost: {ab.APCost} AP | Range: {ab.Range}", x, y, 14, Color.LightGray);
+                DrawText($"Cost: {ab.APCost} AP | Range: {selectedEntity.Config.AbilityRangeMax}", x, y, 14, Color.LightGray);
                 y += 20;
             }
             else

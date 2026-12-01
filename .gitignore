@@ -17,6 +17,8 @@ docs/interactive/
 .agents/
 docs/.obsidian/
 docs/Knowledge
+.codegraph/
+
 # Visual Studio / Rider generated files
 .vs/
 .idea/

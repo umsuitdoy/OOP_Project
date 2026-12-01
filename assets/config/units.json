@@ -1,26 +1,38 @@
 [
   {
     "typeCode": "e1",
-    "displayName": "Gust Striker",
-    "maxHP": 3,
-    "moveRange": 2,
-    "maxAPPerTurn": 2,
-    "abilityCode": "gust_push"
-  },
-  {
-    "typeCode": "e2",
-    "displayName": "Anchor Bruiser",
+    "displayName": "Gale Mage",
     "maxHP": 4,
     "moveRange": 2,
     "maxAPPerTurn": 2,
-    "abilityCode": "grapple_anchor"
+    "abilityCode": "gust_push",
+    "abilityRangeMin": 1,
+    "abilityRangeMax": 2,
+    "abilityDamage": 1,
+    "pushDistance": 2
+  },
+  {
+    "typeCode": "e2",
+    "displayName": "Stone Warden",
+    "maxHP": 6,
+    "moveRange": 2,
+    "maxAPPerTurn": 2,
+    "abilityCode": "grapple_anchor",
+    "abilityRangeMin": 0,
+    "abilityRangeMax": 3,
+    "abilityDamage": 1,
+    "pushDistance": 2
   },
   {
     "typeCode": "e3",
-    "displayName": "Stone Shaper",
-    "maxHP": 3,
+    "displayName": "Rift Geomancer",
+    "maxHP": 4,
     "moveRange": 2,
     "maxAPPerTurn": 2,
-    "abilityCode": "terraform"
+    "abilityCode": "terraform",
+    "abilityRangeMin": 1,
+    "abilityRangeMax": 3,
+    "abilityDamage": 1,
+    "pushDistance": 1
   }
 ]
