@@ -6,16 +6,21 @@ namespace Game.Domain.Mechanics;
 public class TurnManager
 {
     public int MaxTeamAP { get; }
+    public int StunnedAPReduction { get; }
     public TeamType CurrentTeam { get; private set; }
     public int RemainingTeamAP { get; private set; }
     public int TurnNumber { get; private set; }
 
-    public TurnManager(int maxTeamAP = 3)
+    public TurnManager(int maxTeamAP = 3, int stunnedAPReduction = 1)
     {
         if (maxTeamAP <= 0)
             throw new ArgumentOutOfRangeException(nameof(maxTeamAP), maxTeamAP, "MaxTeamAP must be greater than zero.");
 
+        if (stunnedAPReduction < 0)
+            throw new ArgumentOutOfRangeException(nameof(stunnedAPReduction), stunnedAPReduction, "StunnedAPReduction cannot be negative.");
+
         MaxTeamAP = maxTeamAP;
+        StunnedAPReduction = stunnedAPReduction;
         CurrentTeam = TeamType.Player;
         RemainingTeamAP = maxTeamAP;
         TurnNumber = 1;
@@ -52,7 +57,7 @@ public class TurnManager
             && entity.IsAlive
             && entity.Team == CurrentTeam
             && RemainingTeamAP >= apCost
-            && entity.CanSpendAP(apCost);
+            && entity.CanSpendAP(apCost, StunnedAPReduction);
     }
 
     public bool TrySpendAP(Entity entity, int apCost)
@@ -62,7 +67,7 @@ public class TurnManager
         if (!CanEntityAct(entity, apCost))
             return false;
 
-        entity.SpendAP(apCost);
+        entity.SpendAP(apCost, StunnedAPReduction);
         RemainingTeamAP -= apCost;
         return true;
     }

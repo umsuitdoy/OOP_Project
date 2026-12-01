@@ -20,5 +20,12 @@ public abstract class Tile
     {
     }
 
+    public virtual void OnUnitStoppedOn(
+        Entity unit,
+        GameState state,
+        PushResolutionResult? result = null)
+    {
+    }
+
     public abstract Tile Clone();
 }

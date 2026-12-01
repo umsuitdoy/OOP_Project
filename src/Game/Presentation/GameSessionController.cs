@@ -23,7 +23,6 @@ public class GameSessionController
     private readonly SpriteSheetAnimator? _vfxAnimator;
     private readonly CommandManager _commandManager = new();
     private readonly PushResolver _pushResolver = new();
-    private readonly WinConditionChecker _winConditionChecker = new();
 
     private IBotStrategy _botStrategy = new GreedyBotStrategy();
     private GameState? _state;
@@ -222,7 +221,7 @@ public class GameSessionController
         if (_state is null)
             return MatchResult.Ongoing;
 
-        return _winConditionChecker.Evaluate(_state);
+        return _state.CheckWinCondition();
     }
 
     public void Restart()

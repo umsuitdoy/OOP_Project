@@ -8,6 +8,7 @@ namespace Game.Domain.Mechanics;
 
 public class GameState
 {
+    private static readonly WinConditionChecker WinChecker = new();
     private readonly List<Entity> _entities;
 
     public GridMap Map { get; private set; }
@@ -15,6 +16,9 @@ public class GameState
     public TurnManager TurnManager { get; }
     public GameConfig Config { get; }
     public GameEventBus EventBus { get; }
+    public bool IsGameOver { get; private set; }
+    public MatchResult MatchResult { get; private set; } = MatchResult.Ongoing;
+    public TeamType? Winner { get; private set; }
 
     public GameState(GridMap map, IEnumerable<Entity> entities, GameConfig config, GameEventBus? eventBus = null)
     {
@@ -26,7 +30,7 @@ public class GameState
         Map = map;
         _entities = new List<Entity>(entities);
         Config = config;
-        TurnManager = new TurnManager(config.TeamAP);
+        TurnManager = new TurnManager(config.TeamAP, config.StunnedAPReduction);
         EventBus = eventBus ?? new GameEventBus();
     }
 
@@ -41,6 +45,19 @@ public class GameState
 
     public IEnumerable<Entity> GetAliveEntities(TeamType team)
         => _entities.Where(e => e.IsAlive && e.Team == team);
+
+    public MatchResult CheckWinCondition()
+    {
+        MatchResult = WinChecker.Evaluate(this);
+        IsGameOver = MatchResult != MatchResult.Ongoing;
+        Winner = MatchResult switch
+        {
+            MatchResult.PlayerWin => TeamType.Player,
+            MatchResult.EnemyWin => TeamType.Enemy,
+            _ => null
+        };
+        return MatchResult;
+    }
 
     public GameStateSnapshot CreateSnapshot()
     {
@@ -58,7 +75,10 @@ public class GameState
             entitySnapshots,
             TurnManager.CurrentTeam,
             TurnManager.RemainingTeamAP,
-            TurnManager.TurnNumber);
+            TurnManager.TurnNumber,
+            IsGameOver,
+            MatchResult,
+            Winner);
     }
 
     public void Restore(GameStateSnapshot snapshot)
@@ -77,5 +97,8 @@ public class GameState
         }
 
         TurnManager.Restore(snapshot.CurrentTeam, snapshot.RemainingTeamAP, snapshot.TurnNumber);
+        IsGameOver = snapshot.IsGameOver;
+        MatchResult = snapshot.MatchResult;
+        Winner = snapshot.Winner;
     }
 }

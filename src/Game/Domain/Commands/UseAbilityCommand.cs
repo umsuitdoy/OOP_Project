@@ -24,6 +24,9 @@ public class UseAbilityCommand : IGameCommand
     {
         ArgumentNullException.ThrowIfNull(state);
 
+        if (state.IsGameOver)
+            return false;
+
         var caster = state.GetEntityById(_casterId);
         if (caster is null || !caster.IsAlive || caster.PrimaryAbility is null)
             return false;
@@ -46,6 +49,7 @@ public class UseAbilityCommand : IGameCommand
             throw new InvalidOperationException("Failed to spend AP for UseAbilityCommand.");
 
         caster.PrimaryAbility.Execute(state, caster, _targetPosition, _pushResolver);
+        state.CheckWinCondition();
     }
 
     public void Undo(GameState state)

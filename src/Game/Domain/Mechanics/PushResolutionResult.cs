@@ -11,4 +11,6 @@ public class PushResolutionResult
     public List<string> DamagedEntityIds { get; } = new();
     public List<string> StunnedEntityIds { get; } = new();
     public List<GridPosition> CollisionPositions { get; } = new();
+    public bool WasStoppedByAnchor { get; set; }
+    public bool HitMaxStepsLimit { get; set; }
 }

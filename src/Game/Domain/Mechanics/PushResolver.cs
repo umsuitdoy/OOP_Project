@@ -12,13 +12,15 @@ public class PushResolver
         Entity targetUnit,
         Direction direction,
         int distance,
-        bool canTransferMomentum = true)
+        bool canTransferMomentum = true,
+        Entity? stopBeforeUnit = null,
+        PushResolutionResult? existingResult = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(targetUnit);
 
-        var result = new PushResolutionResult();
-        ResolvePushInternal(state, targetUnit, direction, distance, canTransferMomentum, result);
+        var result = existingResult ?? new PushResolutionResult();
+        ResolvePushInternal(state, targetUnit, direction, distance, canTransferMomentum, stopBeforeUnit, result);
         return result;
     }
 
@@ -26,7 +28,9 @@ public class PushResolver
         GameState state,
         Entity targetUnit,
         Direction direction,
-        int distance)
+        int distance,
+        bool canTransferMomentum = true,
+        Entity? stopBeforeUnit = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(targetUnit);
@@ -37,7 +41,7 @@ public class PushResolver
 
         try
         {
-            return ResolvePush(state, targetUnit, direction, distance);
+            return ResolvePush(state, targetUnit, direction, distance, canTransferMomentum, stopBeforeUnit);
         }
         finally
         {
@@ -52,23 +56,39 @@ public class PushResolver
         Direction direction,
         int distance,
         bool canTransferMomentum,
+        Entity? stopBeforeUnit,
         PushResolutionResult result)
     {
-        if (distance <= 0 || !targetUnit.IsAlive || targetUnit.IsAnchored)
+        if (distance <= 0 || !targetUnit.IsAlive)
             return;
 
-        int remainingSteps = distance;
-        int maxSteps = Math.Max(state.Map.Rows, state.Map.Cols) * 2 + distance;
-
-        while (remainingSteps > 0 && targetUnit.IsAlive && maxSteps-- > 0)
+        if (targetUnit.IsAnchored)
         {
+            result.WasStoppedByAnchor = true;
+            return;
+        }
+
+        int remainingSteps = distance;
+        int maxSteps = Math.Max(1, state.Config.MaxPushSteps);
+
+        while (remainingSteps > 0 && targetUnit.IsAlive)
+        {
+            if (maxSteps-- <= 0)
+            {
+                result.HitMaxStepsLimit = true;
+                break;
+            }
+
             GridPosition currentPos = targetUnit.Position;
             GridPosition nextPos = currentPos + direction;
 
             if (!state.Map.IsInsideBounds(nextPos))
             {
                 targetUnit.TriggerRingOut();
-                result.RingedOutEntityIds.Add(targetUnit.Id);
+                if (!result.RingedOutEntityIds.Contains(targetUnit.Id))
+                {
+                    result.RingedOutEntityIds.Add(targetUnit.Id);
+                }
                 state.EventBus.Publish(new EntityRingOutEvent(targetUnit.Id, currentPos));
                 break;
             }
@@ -89,6 +109,9 @@ public class PushResolver
 
             if (state.GetAliveEntityAt(nextPos) is Entity otherUnit)
             {
+                if (stopBeforeUnit is not null && ReferenceEquals(otherUnit, stopBeforeUnit))
+                    break;
+
                 int dmg = state.Config.CollisionDamage;
                 targetUnit.TakeDamage(dmg);
                 otherUnit.TakeDamage(dmg);
@@ -100,7 +123,7 @@ public class PushResolver
 
                 if (canTransferMomentum && otherUnit.IsAlive && !otherUnit.IsAnchored)
                 {
-                    ResolvePushInternal(state, otherUnit, direction, distance: 1, canTransferMomentum: false, result);
+                    ResolvePushInternal(state, otherUnit, direction, distance: 1, canTransferMomentum: false, stopBeforeUnit, result);
                 }
 
                 break;
@@ -112,10 +135,15 @@ public class PushResolver
             state.EventBus.Publish(new EntityPushedStepEvent(targetUnit.Id, currentPos, nextPos));
 
             nextTile.OnUnitPushedInto(targetUnit, state, ref remainingSteps);
-            if (!targetUnit.IsAlive && targetUnit.IsRingedOut)
+            if (!targetUnit.IsAlive && targetUnit.IsRingedOut && !result.RingedOutEntityIds.Contains(targetUnit.Id))
             {
                 result.RingedOutEntityIds.Add(targetUnit.Id);
             }
+        }
+
+        if (targetUnit.IsAlive && state.Map.IsInsideBounds(targetUnit.Position))
+        {
+            state.Map.GetTile(targetUnit.Position).OnUnitStoppedOn(targetUnit, state, result);
         }
     }
 }

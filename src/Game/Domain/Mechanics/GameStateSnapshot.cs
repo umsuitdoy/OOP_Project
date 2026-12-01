@@ -19,13 +19,19 @@ public class GameStateSnapshot
     public TeamType CurrentTeam { get; }
     public int RemainingTeamAP { get; }
     public int TurnNumber { get; }
+    public bool IsGameOver { get; }
+    public MatchResult MatchResult { get; }
+    public TeamType? Winner { get; }
 
     public GameStateSnapshot(
         GridMap mapClone,
         IEnumerable<EntitySnapshot> entitySnapshots,
         TeamType currentTeam,
         int remainingTeamAP,
-        int turnNumber)
+        int turnNumber,
+        bool isGameOver = false,
+        MatchResult matchResult = MatchResult.Ongoing,
+        TeamType? winner = null)
     {
         ArgumentNullException.ThrowIfNull(mapClone);
         ArgumentNullException.ThrowIfNull(entitySnapshots);
@@ -35,5 +41,8 @@ public class GameStateSnapshot
         CurrentTeam = currentTeam;
         RemainingTeamAP = remainingTeamAP;
         TurnNumber = turnNumber;
+        IsGameOver = isGameOver;
+        MatchResult = matchResult;
+        Winner = winner;
     }
 }

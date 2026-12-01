@@ -10,6 +10,14 @@ public enum Direction
 
 public static class DirectionExtensions
 {
+    public static IReadOnlyList<Direction> All { get; } =
+    [
+        Direction.Up,
+        Direction.Down,
+        Direction.Left,
+        Direction.Right
+    ];
+
     public static (int dRow, int dCol) ToOffset(this Direction direction) => direction switch
     {
         Direction.Up => (-1, 0),
@@ -49,5 +57,19 @@ public static class DirectionExtensions
         }
 
         return null;
+    }
+
+    public static Direction? FromDelta(GridPosition from, GridPosition to)
+    {
+        int dRow = to.Row - from.Row;
+        int dCol = to.Col - from.Col;
+
+        if (dRow == 0 && dCol == 0)
+            return null;
+
+        if (Math.Abs(dRow) >= Math.Abs(dCol))
+            return dRow > 0 ? Direction.Down : Direction.Up;
+
+        return dCol > 0 ? Direction.Right : Direction.Left;
     }
 }

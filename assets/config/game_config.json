@@ -1,5 +1,7 @@
 {
   "teamAP": 3,
   "defaultMaxAPPerTurn": 2,
-  "collisionDamage": 1
+  "collisionDamage": 1,
+  "stunnedAPReduction": 1,
+  "maxPushSteps": 10
 }

@@ -8,12 +8,13 @@ public class EndTurnCommand : IGameCommand
     public bool CanExecute(GameState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return true;
+        return !state.IsGameOver;
     }
 
     public void Execute(GameState state)
     {
-        ArgumentNullException.ThrowIfNull(state);
+        if (!CanExecute(state))
+            throw new InvalidOperationException("EndTurnCommand cannot be executed.");
 
         var nextTeam = state.TurnManager.CurrentTeam == TeamType.Player
             ? TeamType.Enemy

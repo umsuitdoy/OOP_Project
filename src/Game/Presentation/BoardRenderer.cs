@@ -129,7 +129,7 @@ public class BoardRenderer
             int hpWidth = MeasureText(hpText, hpSize);
             DrawText(hpText, cx - hpWidth / 2, cy - (int)MathF.Round(3 * scale), hpSize, Color.White);
 
-            string apText = $"AP:{entity.APUsedThisTurn}/{entity.GetEffectiveMaxAP()}";
+            string apText = $"AP:{entity.APUsedThisTurn}/{entity.GetEffectiveMaxAP(state.Config.StunnedAPReduction)}";
             int apWidth = MeasureText(apText, apSize);
             DrawText(apText, cx - apWidth / 2, cy + (int)MathF.Round(12 * scale), apSize, Color.Yellow);
 

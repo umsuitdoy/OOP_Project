@@ -100,7 +100,7 @@ public class HudRenderer
             y += 19;
 
             DrawText($"HP: {selectedEntity.CurrentHP}/{selectedEntity.Config.MaxHP}", x, y, 15, Color.RayWhite);
-            DrawText($"AP: {selectedEntity.APUsedThisTurn}/{selectedEntity.GetEffectiveMaxAP()}", x + 110, y, 15, Color.Yellow);
+            DrawText($"AP: {selectedEntity.APUsedThisTurn}/{selectedEntity.GetEffectiveMaxAP(state.Config.StunnedAPReduction)}", x + 110, y, 15, Color.Yellow);
             y += 21;
 
             int tagX = x;

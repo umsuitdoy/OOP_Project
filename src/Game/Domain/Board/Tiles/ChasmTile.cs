@@ -18,8 +18,32 @@ public class ChasmTile : Tile
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(state);
 
-        unit.TriggerRingOut();
         remainingPushDistance = 0;
+        FallIntoChasm(unit, state, result: null);
+    }
+
+    public override void OnUnitStoppedOn(
+        Entity unit,
+        GameState state,
+        PushResolutionResult? result = null)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        ArgumentNullException.ThrowIfNull(state);
+
+        FallIntoChasm(unit, state, result);
+    }
+
+    private void FallIntoChasm(Entity unit, GameState state, PushResolutionResult? result)
+    {
+        if (!unit.IsAlive)
+            return;
+
+        unit.TriggerRingOut();
+        if (result is not null && !result.RingedOutEntityIds.Contains(unit.Id))
+        {
+            result.RingedOutEntityIds.Add(unit.Id);
+        }
+
         state.EventBus.Publish(new EntityRingOutEvent(unit.Id, Position));
     }
 
