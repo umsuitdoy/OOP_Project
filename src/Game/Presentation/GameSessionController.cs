@@ -159,7 +159,7 @@ public class GameSessionController
         }
 
         var ability = _selectedEntity.PrimaryAbility;
-        if (!_state.TurnManager.CanEntityAct(_selectedEntity, ability.APCost))
+        if (!_state.TurnManager.CanEntityUseAbility(_selectedEntity, ability.APCost))
             return null;
 
         if (!ability.CanTarget(_state, _selectedEntity, hoverTarget))

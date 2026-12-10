@@ -60,6 +60,9 @@ public class TurnManager
             && entity.CanSpendAP(apCost, StunnedAPReduction);
     }
 
+    public bool CanEntityUseAbility(Entity entity, int apCost = 1)
+        => CanEntityAct(entity, apCost) && !entity.HasUsedAbilityThisTurn;
+
     public bool TrySpendAP(Entity entity, int apCost)
     {
         ArgumentNullException.ThrowIfNull(entity);

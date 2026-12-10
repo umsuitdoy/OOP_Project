@@ -82,7 +82,7 @@ public class BoardRenderer
                     {
                         var ability = selectedEntity.PrimaryAbility;
                         if (ability is not null
-                            && state.TurnManager.CanEntityAct(selectedEntity, ability.APCost)
+                            && state.TurnManager.CanEntityUseAbility(selectedEntity, ability.APCost)
                             && ability.CanTarget(state, selectedEntity, pos))
                         {
                             Raylib.DrawRectangle(x, y, _tileSize, _tileSize, new Color(235, 110, 60, 110));

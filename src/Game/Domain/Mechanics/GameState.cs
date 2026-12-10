@@ -68,8 +68,9 @@ public class GameState
             e.APUsedThisTurn,
             e.IsRingedOut,
             e.IsStunned,
-            e.IsAnchored));
-
+            e.IsAnchored,
+            e.HasUsedAbilityThisTurn
+            )).ToList();
         return new GameStateSnapshot(
             Map.Clone(),
             entitySnapshots,

@@ -14,12 +14,12 @@ public class Entity
     public int CurrentHP { get; private set; }
     public GridPosition Position { get; private set; }
     public int APUsedThisTurn { get; private set; }
+    public bool HasUsedAbilityThisTurn {get; private set;}
     public bool IsRingedOut { get; private set; }
     public bool IsStunned { get; private set; }
     public bool IsAnchored { get; private set; }
-
     public bool IsAlive => !IsRingedOut && CurrentHP > 0;
-
+    
     public Entity(
         string id,
         EntityConfig config,
@@ -113,12 +113,14 @@ public class Entity
     {
         APUsedThisTurn = 0;
         IsAnchored = false;
+        HasUsedAbilityThisTurn = false;
     }
 
     public void OnTurnEnded()
     {
         IsStunned = false;
         APUsedThisTurn = 0;
+        HasUsedAbilityThisTurn = false;
     }
 
     internal void RestoreFromSnapshot(EntitySnapshot snapshot)
@@ -131,5 +133,12 @@ public class Entity
         IsRingedOut = snapshot.IsRingedOut;
         IsStunned = snapshot.IsStunned;
         IsAnchored = snapshot.IsAnchored;
+        HasUsedAbilityThisTurn = snapshot.HasUsedAbilityThisTurn;
+    }
+    public void MarkAbilityUsed()
+    {
+        if (!IsAlive) 
+            return;
+        HasUsedAbilityThisTurn = true; 
     }
 }

@@ -10,7 +10,9 @@ public record EntitySnapshot(
     int APUsedThisTurn,
     bool IsRingedOut,
     bool IsStunned,
-    bool IsAnchored);
+    bool IsAnchored,
+    bool HasUsedAbilityThisTurn
+    );
 
 public class GameStateSnapshot
 {
@@ -22,7 +24,6 @@ public class GameStateSnapshot
     public bool IsGameOver { get; }
     public MatchResult MatchResult { get; }
     public TeamType? Winner { get; }
-
     public GameStateSnapshot(
         GridMap mapClone,
         IEnumerable<EntitySnapshot> entitySnapshots,

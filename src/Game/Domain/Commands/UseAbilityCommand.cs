@@ -31,7 +31,7 @@ public class UseAbilityCommand : IGameCommand
         if (caster is null || !caster.IsAlive || caster.PrimaryAbility is null)
             return false;
 
-        if (!state.TurnManager.CanEntityAct(caster, caster.PrimaryAbility.APCost))
+        if (!state.TurnManager.CanEntityUseAbility(caster, caster.PrimaryAbility.APCost))
             return false;
 
         return caster.PrimaryAbility.CanTarget(state, caster, _targetPosition);
@@ -47,7 +47,7 @@ public class UseAbilityCommand : IGameCommand
 
         if (!state.TurnManager.TrySpendAP(caster, caster.PrimaryAbility!.APCost))
             throw new InvalidOperationException("Failed to spend AP for UseAbilityCommand.");
-
+        caster.MarkAbilityUsed();
         caster.PrimaryAbility.Execute(state, caster, _targetPosition, _pushResolver);
         state.CheckWinCondition();
     }
