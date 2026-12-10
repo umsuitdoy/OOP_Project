@@ -1,6 +1,8 @@
 # Project planning drafts and working notes
 docs/plan/
 docs/interactive/
+docs/Slide/
+docs/roadmap/
 
 # .NET build output
 **/bin/
