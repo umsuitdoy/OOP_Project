@@ -12,6 +12,8 @@ public enum MatchResult
 
 public class WinConditionChecker
 {
+    public const int DrawTurnLimit = 20;
+
     public MatchResult Evaluate(GameState state)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -28,6 +30,8 @@ public class WinConditionChecker
         if (!playerHasAlive)
             return MatchResult.EnemyWin;
 
-        return MatchResult.Ongoing;
+        return state.TurnsWithoutProgress >= DrawTurnLimit
+            ? MatchResult.Draw
+            : MatchResult.Ongoing;
     }
 }

@@ -6,13 +6,16 @@ namespace Game.Presentation;
 
 public class UiFont : IDisposable
 {
-    private const int BaseFontSize = 64;
+    private const int MinPixelFontSize = 8;
+    private const int MaxPixelFontSize = 128;
     private const string DefaultFontFileName = "ui.ttf";
+    private const float LetterSpacing = 0f;
 
     private readonly AssetPathResolver _pathResolver;
     private readonly string _fontFileName;
-    private Font _font;
-    private bool _hasCustomFont;
+    private readonly Dictionary<int, Font> _fontsByPixelSize = new();
+    private string? _fontPath;
+    private bool _fontFileExists;
     private bool _isLoaded;
     private bool _disposed;
 
@@ -31,20 +34,8 @@ public class UiFont : IDisposable
             return;
 
         _isLoaded = true;
-        string path = _pathResolver.GetFontPath(_fontFileName);
-        if (!File.Exists(path))
-            return;
-
-        Font loaded = Raylib.LoadFontEx(path, BaseFontSize, null, 0);
-        if (loaded.Texture.Id != 0)
-        {
-            var texture = loaded.Texture;
-            Raylib.GenTextureMipmaps(ref texture);
-            loaded.Texture = texture;
-            Raylib.SetTextureFilter(loaded.Texture, TextureFilter.Trilinear);
-            _font = loaded;
-            _hasCustomFont = true;
-        }
+        _fontPath = _pathResolver.GetFontPath(_fontFileName);
+        _fontFileExists = File.Exists(_fontPath);
     }
 
     public void DrawText(string text, int x, int y, int fontSize, Color color)
@@ -55,10 +46,9 @@ public class UiFont : IDisposable
         if (!_isLoaded)
             Load();
 
-        if (_hasCustomFont)
+        if (TryGetFontForSize(fontSize, out Font font))
         {
-            float spacing = GetSpacing(fontSize);
-            Raylib.DrawTextEx(_font, text, new Vector2(x, y), fontSize, spacing, color);
+            Raylib.DrawTextEx(font, text, new Vector2(x, y), fontSize, LetterSpacing, color);
         }
         else
         {
@@ -74,10 +64,9 @@ public class UiFont : IDisposable
         if (!_isLoaded)
             Load();
 
-        if (_hasCustomFont)
+        if (TryGetFontForSize(fontSize, out Font font))
         {
-            float spacing = GetSpacing(fontSize);
-            return (int)MathF.Ceiling(Raylib.MeasureTextEx(_font, text, fontSize, spacing).X);
+            return (int)MathF.Ceiling(Raylib.MeasureTextEx(font, text, fontSize, LetterSpacing).X);
         }
 
         return Raylib.MeasureText(text, fontSize);
@@ -90,13 +79,48 @@ public class UiFont : IDisposable
 
         _disposed = true;
 
-        if (_hasCustomFont && Raylib.IsWindowReady())
+        if (Raylib.IsWindowReady())
         {
-            Raylib.UnloadFont(_font);
+            foreach (Font font in _fontsByPixelSize.Values)
+            {
+                Raylib.UnloadFont(font);
+            }
         }
 
-        _hasCustomFont = false;
+        _fontsByPixelSize.Clear();
     }
 
-    private static float GetSpacing(int fontSize) => MathF.Max(0.5f, fontSize * 0.03f);
+    private bool TryGetFontForSize(int fontSize, out Font font)
+    {
+        font = default;
+        if (_disposed || !_fontFileExists || string.IsNullOrEmpty(_fontPath) || !Raylib.IsWindowReady())
+            return false;
+
+        float dpiScale = GetDpiScale();
+        float targetPhysicalSize = fontSize * dpiScale;
+        int pixelSize = Math.Clamp((int)MathF.Round(targetPhysicalSize), MinPixelFontSize, MaxPixelFontSize);
+
+        if (_fontsByPixelSize.TryGetValue(pixelSize, out font))
+            return true;
+
+        Font loaded = Raylib.LoadFontEx(_fontPath, pixelSize, null, 0);
+        if (loaded.Texture.Id == 0)
+            return false;
+
+        TextureFilter filter = MathF.Abs(pixelSize - targetPhysicalSize) < 0.01f
+            ? TextureFilter.Point
+            : TextureFilter.Bilinear;
+        Raylib.SetTextureFilter(loaded.Texture, filter);
+
+        _fontsByPixelSize[pixelSize] = loaded;
+        font = loaded;
+        return true;
+    }
+
+    private static float GetDpiScale()
+    {
+        Vector2 scale = Raylib.GetWindowScaleDPI();
+        float dpi = MathF.Max(scale.X, scale.Y);
+        return dpi > 0.5f ? dpi : 1f;
+    }
 }

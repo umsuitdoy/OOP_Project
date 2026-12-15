@@ -11,6 +11,9 @@ public class GameState
     private static readonly WinConditionChecker WinChecker = new();
     private readonly List<Entity> _entities;
 
+    private (long HP, int Terrain) _turnStart;
+    public int TurnsWithoutProgress { get; private set; }
+
     public GridMap Map { get; private set; }
     public IReadOnlyList<Entity> Entities => _entities;
     public TurnManager TurnManager { get; }
@@ -32,6 +35,19 @@ public class GameState
         Config = config;
         TurnManager = new TurnManager(config.TeamAP, config.StunnedAPReduction);
         EventBus = eventBus ?? new GameEventBus();
+        _turnStart = MeasureProgress();
+    }
+
+    // HP only decreases, and a ring-out also sets HP to zero.
+    private (long HP, int Terrain) MeasureProgress()
+        => (_entities.Sum(e => (long)e.CurrentHP), Map.TerrainRevision);
+
+    internal void FinishTurn()
+    {
+        var current = MeasureProgress();
+        TurnsWithoutProgress = current == _turnStart ? TurnsWithoutProgress + 1 : 0;
+        _turnStart = current;
+        CheckWinCondition();
     }
 
     public Entity? GetAliveEntityAt(GridPosition position)
@@ -79,7 +95,9 @@ public class GameState
             TurnManager.TurnNumber,
             IsGameOver,
             MatchResult,
-            Winner);
+            Winner,
+            TurnsWithoutProgress,
+            _turnStart);
     }
 
     public void Restore(GameStateSnapshot snapshot)
@@ -101,5 +119,7 @@ public class GameState
         IsGameOver = snapshot.IsGameOver;
         MatchResult = snapshot.MatchResult;
         Winner = snapshot.Winner;
+        TurnsWithoutProgress = snapshot.TurnsWithoutProgress;
+        _turnStart = snapshot.TurnStart ?? MeasureProgress();
     }
 }

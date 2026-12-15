@@ -9,6 +9,7 @@ public class HudRenderer
 {
     private const int DefaultScreenWidth = 900;
     private const int DefaultScreenHeight = 600;
+    private const float ReferencePanelWidth = 261f;
 
     private readonly UiFont? _uiFont;
 
@@ -18,7 +19,7 @@ public class HudRenderer
     }
 
     public static int GetPanelWidth(int screenWidth)
-        => Math.Clamp((int)MathF.Round(screenWidth * 0.29f), 250, 320);
+        => Math.Clamp((int)MathF.Round(screenWidth * 0.29f), 255, 520);
 
     public void Draw(
         GameState state,
@@ -26,7 +27,8 @@ public class HudRenderer
         bool isAbilityMode,
         string mapName,
         string botName,
-        MatchResult matchResult)
+        MatchResult matchResult,
+        bool isTwoPlayerMode = false)
     {
         ArgumentNullException.ThrowIfNull(state);
 
@@ -35,114 +37,141 @@ public class HudRenderer
         int panelWidth = GetPanelWidth(screenWidth);
         int panelX = screenWidth - panelWidth;
 
+        float scale = GetHudScale(panelWidth, screenHeight);
+        int pad = Scale(16, scale);
+        int titleSize = Scale(23, scale);
+        int turnSize = Scale(20, scale);
+        int sectionSize = Scale(19, scale);
+        int primarySize = Scale(17, scale);
+        int bodySize = Scale(16, scale);
+        int smallSize = Scale(15, scale);
+
         Raylib.DrawRectangle(panelX, 0, panelWidth, screenHeight, new Color(24, 28, 36, 255));
         Raylib.DrawLine(panelX, 0, panelX, screenHeight, new Color(60, 68, 82, 255));
 
-        int x = panelX + 16;
-        int y = 16;
+        int x = panelX + pad;
+        int y = pad;
 
         // 1. Match Info
-        DrawText("RING-OUT TACTICS", x, y, 21, Color.Gold);
-        y += 28;
+        DrawText("RING-OUT TACTICS", x, y, titleSize, Color.Gold);
+        y += Scale(30, scale);
 
         string safeMapName = string.IsNullOrWhiteSpace(mapName) ? "Unknown Map" : mapName;
-        DrawText($"Map: {safeMapName}", x, y, 16, Color.LightGray);
-        y += 21;
+        DrawText($"Map: {safeMapName}", x, y, primarySize, Color.LightGray);
+        y += Scale(22, scale);
 
-        DrawText($"Turn: {state.TurnManager.TurnNumber}", x, y, 16, Color.RayWhite);
-        y += 22;
+        DrawText($"Turn: {state.TurnManager.TurnNumber}", x, y, primarySize, Color.RayWhite);
+        y += Scale(23, scale);
 
         bool isPlayerTurn = state.TurnManager.CurrentTeam == TeamType.Player;
-        string turnLabel = isPlayerTurn ? "PLAYER TURN" : "BOT TURN";
+        string turnLabel = isTwoPlayerMode
+            ? (isPlayerTurn ? "PLAYER 1 TURN" : "PLAYER 2 TURN")
+            : (isPlayerTurn ? "PLAYER TURN" : "BOT TURN");
         Color turnColor = isPlayerTurn ? Color.SkyBlue : new Color(255, 110, 100, 255);
-        DrawText(turnLabel, x, y, 18, turnColor);
-        y += 26;
+        DrawText(turnLabel, x, y, turnSize, turnColor);
+        y += Scale(27, scale);
 
         // Shared AP dots
         int remAP = state.TurnManager.RemainingTeamAP;
         int maxAP = state.TurnManager.MaxTeamAP;
-        DrawText($"Shared AP: {remAP}/{maxAP}", x, y, 16, Color.RayWhite);
-        y += 22;
+        DrawText($"Shared AP: {remAP}/{maxAP}", x, y, primarySize, Color.RayWhite);
+        y += Scale(23, scale);
 
+        float dotRadius = 7.5f * scale;
+        int dotStep = Scale(24, scale);
+        int dotStartX = x + Scale(10, scale);
+        int dotCenterY = y + Scale(7, scale);
         for (int i = 0; i < maxAP; i++)
         {
-            int dotX = x + 10 + i * 24;
-            int dotY = y + 6;
+            int dotX = dotStartX + i * dotStep;
             Color dotColor = i < remAP ? Color.Gold : new Color(55, 60, 72, 255);
-            Raylib.DrawCircle(dotX, dotY, 7f, dotColor);
-            Raylib.DrawCircleLines(dotX, dotY, 7f, Color.Gray);
+            Raylib.DrawCircle(dotX, dotCenterY, dotRadius, dotColor);
+            Raylib.DrawCircleLines(dotX, dotCenterY, dotRadius, Color.Gray);
         }
 
-        y += 22;
-        DrawText($"Bot: {botName}", x, y, 15, new Color(190, 200, 220, 255));
-        y += 24;
-
-        Raylib.DrawLine(x, y, panelX + panelWidth - 16, y, new Color(55, 62, 76, 255));
-        y += 14;
-
-        // 2. Selected Unit Info
-        DrawText("SELECTED UNIT", x, y, 17, Color.Gold);
-        y += 23;
-
-        if (selectedEntity is null)
+        y += Scale(23, scale);
+        if (isTwoPlayerMode)
         {
-            DrawText("Click a unit to inspect", x, y, 15, Color.Gray);
-            y += 120;
+            DrawText("Mode: 2 Players (Local)", x, y, bodySize, new Color(110, 225, 145, 255));
         }
         else
         {
-            string teamText = selectedEntity.Team == TeamType.Player ? "Player" : "Enemy";
+            DrawText($"Bot: {botName}", x, y, bodySize, new Color(190, 200, 220, 255));
+        }
+        y += Scale(24, scale);
+
+        Raylib.DrawLine(x, y, panelX + panelWidth - pad, y, new Color(55, 62, 76, 255));
+        y += Scale(14, scale);
+
+        // 2. Selected Unit Info
+        DrawText("SELECTED UNIT", x, y, sectionSize, Color.Gold);
+        y += Scale(25, scale);
+
+        if (selectedEntity is null)
+        {
+            DrawText("Click a unit to inspect", x, y, bodySize, Color.Gray);
+            y += Scale(125, scale);
+        }
+        else
+        {
+            string teamText = isTwoPlayerMode
+                ? (selectedEntity.Team == TeamType.Player ? "Player 1" : "Player 2")
+                : (selectedEntity.Team == TeamType.Player ? "Player" : "Enemy");
             Color unitColor = selectedEntity.Team == TeamType.Player ? Color.SkyBlue : new Color(255, 120, 110, 255);
-            DrawText($"{selectedEntity.Config.DisplayName} ({selectedEntity.Config.TypeCode})", x, y, 16, unitColor);
-            y += 21;
+            DrawText($"{selectedEntity.Config.DisplayName} ({selectedEntity.Config.TypeCode})", x, y, primarySize, unitColor);
+            y += Scale(22, scale);
 
-            DrawText($"Team: {teamText}", x, y, 15, Color.LightGray);
-            y += 19;
+            DrawText($"Team: {teamText}", x, y, bodySize, Color.LightGray);
+            y += Scale(20, scale);
 
-            DrawText($"HP: {selectedEntity.CurrentHP}/{selectedEntity.Config.MaxHP}", x, y, 15, Color.RayWhite);
-            DrawText($"AP: {selectedEntity.APUsedThisTurn}/{selectedEntity.GetEffectiveMaxAP(state.Config.StunnedAPReduction)}", x + 110, y, 15, Color.Yellow);
-            y += 21;
+            string hpText = $"HP: {selectedEntity.CurrentHP}/{selectedEntity.Config.MaxHP}";
+            string apText = $"AP: {selectedEntity.APUsedThisTurn}/{selectedEntity.GetEffectiveMaxAP(state.Config.StunnedAPReduction)}";
+            DrawText(hpText, x, y, bodySize, Color.RayWhite);
+            int apX = Math.Max(x + Scale(112, scale), x + MeasureText(hpText, bodySize) + Scale(18, scale));
+            DrawText(apText, apX, y, bodySize, Color.Yellow);
+            y += Scale(22, scale);
 
             int tagX = x;
             if (selectedEntity.IsStunned)
             {
-                DrawText("[STUNNED]", tagX, y, 14, Color.Gold);
-                tagX += 84;
+                const string stunnedTag = "[STUNNED]";
+                DrawText(stunnedTag, tagX, y, smallSize, Color.Gold);
+                tagX += MeasureText(stunnedTag, smallSize) + Scale(10, scale);
             }
 
             if (selectedEntity.IsAnchored)
             {
-                DrawText("[ANCHORED]", tagX, y, 14, Color.SkyBlue);
+                DrawText("[ANCHORED]", tagX, y, smallSize, Color.SkyBlue);
             }
 
-            y += 20;
+            y += Scale(21, scale);
 
             if (selectedEntity.PrimaryAbility is not null)
             {
                 var ab = selectedEntity.PrimaryAbility;
-                DrawText($"Skill: {ab.Name}", x, y, 15, Color.RayWhite);
-                y += 19;
-                DrawText($"Cost: {ab.APCost} AP | Range: {selectedEntity.Config.AbilityRangeMax}", x, y, 14, Color.LightGray);
-                y += 20;
+                DrawText($"Skill: {ab.Name}", x, y, bodySize, Color.RayWhite);
+                y += Scale(20, scale);
+                DrawText($"Cost: {ab.APCost} AP | Range: {selectedEntity.Config.AbilityRangeMax}", x, y, smallSize, Color.LightGray);
+                y += Scale(21, scale);
             }
             else
             {
-                DrawText("Skill: None", x, y, 15, Color.Gray);
-                y += 39;
+                DrawText("Skill: None", x, y, bodySize, Color.Gray);
+                y += Scale(41, scale);
             }
 
             string modeLabel = isAbilityMode ? "[ABILITY MODE]" : "[MOVE MODE]";
             Color modeColor = isAbilityMode ? Color.Orange : new Color(110, 225, 145, 255);
-            DrawText(modeLabel, x, y, 15, modeColor);
-            y += 24;
+            DrawText(modeLabel, x, y, bodySize, modeColor);
+            y += Scale(24, scale);
         }
 
-        Raylib.DrawLine(x, y, panelX + panelWidth - 16, y, new Color(55, 62, 76, 255));
-        y += 14;
+        Raylib.DrawLine(x, y, panelX + panelWidth - pad, y, new Color(55, 62, 76, 255));
+        y += Scale(14, scale);
 
         // 3. Hotkeys
-        DrawText("CONTROLS", x, y, 17, Color.Gold);
-        y += 23;
+        DrawText("CONTROLS", x, y, sectionSize, Color.Gold);
+        y += Scale(25, scale);
 
         string[] controls =
         [
@@ -150,51 +179,74 @@ public class HudRenderer
             "[1] / Right: Ability Mode",
             "[Z]: Undo in Turn",
             "[Space]: End Turn",
-            "[B]: Switch Bot",
+            "[P]: 1P/2P | [B]: Bot",
             "[M] / [F1-F3]: Switch Map",
             "[R]: Restart Match"
         ];
 
+        int controlStep = Scale(21, scale);
         foreach (string line in controls)
         {
-            DrawText(line, x, y, 15, Color.LightGray);
-            y += 20;
+            DrawText(line, x, y, bodySize, Color.LightGray);
+            y += controlStep;
         }
 
         // 4. End-of-Match Banner
         if (matchResult != MatchResult.Ongoing)
         {
-            DrawEndBanner(matchResult, screenWidth, screenHeight);
+            DrawEndBanner(matchResult, screenWidth, screenHeight, isTwoPlayerMode);
         }
     }
 
-    private void DrawEndBanner(MatchResult matchResult, int screenWidth, int screenHeight)
+    private void DrawEndBanner(MatchResult matchResult, int screenWidth, int screenHeight, bool isTwoPlayerMode)
     {
         Raylib.DrawRectangle(0, 0, screenWidth, screenHeight, new Color(0, 0, 0, 145));
 
-        const int boxW = 420;
-        const int boxH = 140;
+        float bannerScale = Math.Clamp(
+            MathF.Min(screenWidth / (float)DefaultScreenWidth, screenHeight / (float)DefaultScreenHeight),
+            0.85f,
+            2.0f);
+        bannerScale = MathF.Round(bannerScale * 20f) / 20f;
+
+        int boxW = Scale(420, bannerScale);
+        int boxH = Scale(140, bannerScale);
         int boxX = (screenWidth - boxW) / 2;
         int boxY = (screenHeight - boxH) / 2;
 
         Raylib.DrawRectangle(boxX, boxY, boxW, boxH, new Color(28, 33, 44, 245));
         Raylib.DrawRectangleLines(boxX, boxY, boxW, boxH, Color.Gold);
 
-        (string title, Color titleColor) = matchResult switch
+        (string title, Color titleColor) = (matchResult, isTwoPlayerMode) switch
         {
-            MatchResult.PlayerWin => ("VICTORY!", Color.Gold),
-            MatchResult.EnemyWin => ("DEFEAT!", new Color(255, 95, 95, 255)),
-            MatchResult.Draw => ("DRAW!", Color.SkyBlue),
+            (MatchResult.PlayerWin, true) => ("PLAYER 1 WINS!", Color.SkyBlue),
+            (MatchResult.EnemyWin, true) => ("PLAYER 2 WINS!", new Color(255, 95, 95, 255)),
+            (MatchResult.PlayerWin, false) => ("VICTORY!", Color.Gold),
+            (MatchResult.EnemyWin, false) => ("DEFEAT!", new Color(255, 95, 95, 255)),
+            (MatchResult.Draw, _) => ("DRAW!", Color.Gold),
             _ => (string.Empty, Color.White)
         };
 
-        int titleWidth = MeasureText(title, 42);
-        DrawText(title, boxX + (boxW - titleWidth) / 2, boxY + 28, 42, titleColor);
+        int titleSize = Scale(42, bannerScale);
+        int titleWidth = MeasureText(title, titleSize);
+        DrawText(title, boxX + (boxW - titleWidth) / 2, boxY + Scale(28, bannerScale), titleSize, titleColor);
 
         const string prompt = "Press [R] to Play Again";
-        int promptWidth = MeasureText(prompt, 20);
-        DrawText(prompt, boxX + (boxW - promptWidth) / 2, boxY + 88, 20, Color.RayWhite);
+        int promptSize = Scale(20, bannerScale);
+        int promptWidth = MeasureText(prompt, promptSize);
+        DrawText(prompt, boxX + (boxW - promptWidth) / 2, boxY + Scale(88, bannerScale), promptSize, Color.RayWhite);
     }
+
+    private static float GetHudScale(int panelWidth, int screenHeight)
+    {
+        float rawScale = Math.Clamp(
+            MathF.Min(screenHeight / (float)DefaultScreenHeight, panelWidth / ReferencePanelWidth),
+            0.9f,
+            2.0f);
+        return MathF.Round(rawScale * 20f) / 20f;
+    }
+
+    private static int Scale(int baseValue, float scale)
+        => Math.Max(1, (int)MathF.Round(baseValue * scale));
 
     private void DrawText(string text, int x, int y, int fontSize, Color color)
     {

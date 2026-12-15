@@ -7,6 +7,7 @@ public class GridMap
 {
     private readonly Tile[,] _tiles;
 
+    internal int TerrainRevision { get; private set; }
     public int Rows { get; }
     public int Cols { get; }
 
@@ -51,12 +52,15 @@ public class GridMap
         if (tile.Position != position)
             throw new ArgumentException($"Tile position {tile.Position} does not match target position {position}.", nameof(tile));
 
+        if (GetTile(position).TileCode != tile.TileCode)
+            TerrainRevision++;
+
         _tiles[position.Row, position.Col] = tile;
     }
 
     public GridMap Clone()
     {
-        var copy = new GridMap(Rows, Cols);
+        var copy = new GridMap(Rows, Cols) { TerrainRevision = TerrainRevision };
         for (int r = 0; r < Rows; r++)
         {
             for (int c = 0; c < Cols; c++)

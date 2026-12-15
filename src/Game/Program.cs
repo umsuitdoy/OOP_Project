@@ -31,7 +31,7 @@ internal static class Program
             return;
         }
 
-        Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow);
+        Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow | ConfigFlags.HighDpiWindow);
         Raylib.InitWindow(screenWidth, screenHeight, "Ring-Out Tactics - v0.4.0");
         Raylib.SetWindowMinSize(760, 560);
         Raylib.SetTargetFPS(60);

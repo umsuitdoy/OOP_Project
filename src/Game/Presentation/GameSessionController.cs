@@ -25,6 +25,7 @@ public class GameSessionController
     private readonly PushResolver _pushResolver = new();
 
     private IBotStrategy _botStrategy = new GreedyBotStrategy();
+    private bool _isTwoPlayerMode;
     private GameState? _state;
     private Entity? _selectedEntity;
     private bool _isAbilityMode;
@@ -33,6 +34,8 @@ public class GameSessionController
     private float _botActionTimer;
     private string _currentMapId = "map1";
     private string _currentMapName = "map1";
+
+    public bool IsTwoPlayerMode => _isTwoPlayerMode;
 
     public GameSessionController(
         IMapRepository mapRepository,
@@ -51,7 +54,7 @@ public class GameSessionController
         _hudRenderer = new HudRenderer(uiFont);
     }
 
-    public void StartMatch(string mapId, IBotStrategy? botStrategy = null)
+    public void StartMatch(string mapId, IBotStrategy? botStrategy = null, bool? isTwoPlayerMode = null)
     {
         if (string.IsNullOrWhiteSpace(mapId))
             throw new ArgumentException("Map id cannot be empty.", nameof(mapId));
@@ -65,6 +68,10 @@ public class GameSessionController
 
         _currentMapId = mapId;
         _botStrategy = botStrategy ?? _botStrategy;
+        if (isTwoPlayerMode.HasValue)
+        {
+            _isTwoPlayerMode = isTwoPlayerMode.Value;
+        }
 
         var gameConfig = _configProvider.GetGameConfig();
         var mapDef = _mapRepository.LoadMap(mapId);
@@ -151,7 +158,7 @@ public class GameSessionController
     {
         if (_state is null
             || _matchResult != MatchResult.Ongoing
-            || _state.TurnManager.CurrentTeam != TeamType.Player
+            || IsBotControlledTurn()
             || !_isAbilityMode
             || _selectedEntity?.PrimaryAbility is null)
         {
@@ -224,9 +231,18 @@ public class GameSessionController
         return _state.CheckWinCondition();
     }
 
+    public void ToggleTwoPlayerMode()
+    {
+        _isTwoPlayerMode = !_isTwoPlayerMode;
+        _selectedEntity = null;
+        _isAbilityMode = false;
+        _currentPreview = null;
+        _botActionTimer = 0f;
+    }
+
     public void Restart()
     {
-        StartMatch(_currentMapId, _botStrategy);
+        StartMatch(_currentMapId, _botStrategy, _isTwoPlayerMode);
     }
 
     public void Update(float deltaTime)
@@ -247,6 +263,11 @@ public class GameSessionController
             return;
         }
 
+        if (_inputHandler.IsToggleTwoPlayerModePressed())
+        {
+            ToggleTwoPlayerMode();
+        }
+
         if (_inputHandler.IsToggleBotStrategyPressed())
         {
             _botStrategy = _botStrategy is GreedyBotStrategy
@@ -263,7 +284,7 @@ public class GameSessionController
             return;
         }
 
-        if (_state.TurnManager.CurrentTeam == TeamType.Enemy)
+        if (IsBotControlledTurn())
         {
             _currentPreview = null;
             ExecuteBotTurn(deltaTime);
@@ -349,8 +370,18 @@ public class GameSessionController
 
         _boardRenderer.Draw(_state, _selectedEntity, _isAbilityMode, _currentPreview, _matchResult);
         _vfxAnimator?.Draw();
-        _hudRenderer.Draw(_state, _selectedEntity, _isAbilityMode, _currentMapName, _botStrategy.Name, _matchResult);
+        _hudRenderer.Draw(
+            _state,
+            _selectedEntity,
+            _isAbilityMode,
+            _currentMapName,
+            _botStrategy.Name,
+            _matchResult,
+            _isTwoPlayerMode);
     }
+
+    private bool IsBotControlledTurn()
+        => !_isTwoPlayerMode && _state is not null && _state.TurnManager.CurrentTeam == TeamType.Enemy;
 
     private void UpdateAbilityPreview()
     {

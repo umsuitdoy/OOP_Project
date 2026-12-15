@@ -57,6 +57,8 @@ public class InputHandler
 
     public bool IsToggleBotStrategyPressed() => Raylib.IsKeyPressed(KeyboardKey.B);
 
+    public bool IsToggleTwoPlayerModePressed() => Raylib.IsKeyPressed(KeyboardKey.P);
+
     public bool IsSwitchMapPressed() => Raylib.IsKeyPressed(KeyboardKey.M);
 
     public string? TryGetDirectMapSelection()
