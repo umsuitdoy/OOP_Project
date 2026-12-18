@@ -4,6 +4,8 @@ docs/interactive/
 docs/Slide/
 docs/roadmap/
 docs/diagram/
+# Local copy of the Windows UI font
+assets/fonts/ui.ttf
 # .NET build output
 **/bin/
 **/obj/

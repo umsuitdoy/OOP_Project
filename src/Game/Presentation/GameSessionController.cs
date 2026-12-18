@@ -95,10 +95,7 @@ public class GameSessionController
         UpdateBoardLayout(mapDef.Map.Rows, mapDef.Map.Cols);
 
         _commandManager.Clear();
-        _selectedEntity = null;
-        _isAbilityMode = false;
-        _currentPreview = null;
-        _botActionTimer = 0f;
+        ResetTurnInput();
         _matchResult = CheckWinCondition();
     }
 
@@ -202,6 +199,7 @@ public class GameSessionController
         bool undone = _commandManager.UndoLast(_state);
         if (undone)
         {
+            _vfxAnimator?.Clear();
             _isAbilityMode = false;
             _currentPreview = null;
             _matchResult = CheckWinCondition();
@@ -216,10 +214,7 @@ public class GameSessionController
             return;
 
         _commandManager.ExecuteCommand(new EndTurnCommand(), _state);
-        _selectedEntity = null;
-        _isAbilityMode = false;
-        _currentPreview = null;
-        _botActionTimer = 0f;
+        ResetTurnInput();
         _matchResult = CheckWinCondition();
     }
 
@@ -234,6 +229,11 @@ public class GameSessionController
     public void ToggleTwoPlayerMode()
     {
         _isTwoPlayerMode = !_isTwoPlayerMode;
+        ResetTurnInput();
+    }
+
+    private void ResetTurnInput()
+    {
         _selectedEntity = null;
         _isAbilityMode = false;
         _currentPreview = null;
@@ -363,12 +363,12 @@ public class GameSessionController
         _matchResult = CheckWinCondition();
     }
 
-    public void Draw()
+    public void Draw(BoardSprites sprites)
     {
         if (_state is null)
             return;
 
-        _boardRenderer.Draw(_state, _selectedEntity, _isAbilityMode, _currentPreview, _matchResult);
+        _boardRenderer.Draw(sprites, _state, _selectedEntity, _isAbilityMode, _currentPreview, _matchResult);
         _vfxAnimator?.Draw();
         _hudRenderer.Draw(
             _state,

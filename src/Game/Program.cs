@@ -11,28 +11,34 @@ internal static class Program
         const int screenWidth = 900;
         const int screenHeight = 600;
 
-        var pathResolver = new AssetPathResolver();
-        using var vfxAnimator = new SpriteSheetAnimator(pathResolver);
-        using var uiFont = new UiFont(pathResolver);
-        GameSessionController controller;
-
+        Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow | ConfigFlags.HighDpiWindow);
+        Raylib.InitWindow(screenWidth, screenHeight, "Ring-Out Tactics");
         try
         {
-            IConfigProvider configProvider = new JsonConfigProvider(pathResolver);
-            IMapRepository mapRepository = new JsonMapRepository(pathResolver);
-            var entityFactory = new EntityFactory(configProvider);
-
-            controller = new GameSessionController(mapRepository, configProvider, entityFactory, vfxAnimator, uiFont);
-            controller.StartMatch("map1");
+            Run();
         }
         catch (DataLoadException ex)
         {
-            Console.Error.WriteLine($"Không thể khởi tạo dữ liệu trò chơi: {ex.Message}");
-            return;
+            Console.Error.WriteLine($"Không thể nạp dữ liệu trò chơi: {ex.Message}");
         }
+        finally
+        {
+            Raylib.CloseWindow();
+        }
+    }
 
-        Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow | ConfigFlags.HighDpiWindow);
-        Raylib.InitWindow(screenWidth, screenHeight, "Ring-Out Tactics - v0.4.0");
+    private static void Run()
+    {
+        var paths = new AssetPathResolver();
+        using var sprites = new BoardSprites(paths);
+        using var vfxAnimator = new SpriteSheetAnimator(paths);
+        using var uiFont = new UiFont();
+        var configProvider = new JsonConfigProvider(paths);
+        var mapRepository = new JsonMapRepository(paths);
+        var entityFactory = new EntityFactory(configProvider);
+        var controller = new GameSessionController(mapRepository, configProvider, entityFactory, vfxAnimator, uiFont);
+        controller.StartMatch("map1");
+
         Raylib.SetWindowMinSize(760, 560);
         Raylib.SetTargetFPS(60);
         uiFont.Load();
@@ -44,12 +50,8 @@ internal static class Program
 
             Raylib.BeginDrawing();
             Raylib.ClearBackground(new Color(30, 34, 42, 255));
-            controller.Draw();
+            controller.Draw(sprites);
             Raylib.EndDrawing();
         }
-
-        uiFont.Dispose();
-        vfxAnimator.Dispose();
-        Raylib.CloseWindow();
     }
 }

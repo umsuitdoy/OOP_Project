@@ -1,5 +1,4 @@
 using System.Numerics;
-using Game.Infrastructure;
 using Raylib_cs;
 
 namespace Game.Presentation;
@@ -8,25 +7,12 @@ public class UiFont : IDisposable
 {
     private const int MinPixelFontSize = 8;
     private const int MaxPixelFontSize = 128;
-    private const string DefaultFontFileName = "ui.ttf";
     private const float LetterSpacing = 0f;
 
-    private readonly AssetPathResolver _pathResolver;
-    private readonly string _fontFileName;
     private readonly Dictionary<int, Font> _fontsByPixelSize = new();
     private string? _fontPath;
-    private bool _fontFileExists;
     private bool _isLoaded;
     private bool _disposed;
-
-    public UiFont(AssetPathResolver pathResolver, string fontFileName = DefaultFontFileName)
-    {
-        _pathResolver = pathResolver ?? throw new ArgumentNullException(nameof(pathResolver));
-        if (string.IsNullOrWhiteSpace(fontFileName))
-            throw new ArgumentException("Font file name cannot be empty.", nameof(fontFileName));
-
-        _fontFileName = fontFileName;
-    }
 
     public void Load()
     {
@@ -34,8 +20,13 @@ public class UiFont : IDisposable
             return;
 
         _isLoaded = true;
-        _fontPath = _pathResolver.GetFontPath(_fontFileName);
-        _fontFileExists = File.Exists(_fontPath);
+        if (OperatingSystem.IsWindows())
+        {
+            string folder = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+            string path = Path.Combine(folder, "segoeui.ttf");
+            if (folder.Length > 0 && File.Exists(path))
+                _fontPath = path;
+        }
     }
 
     public void DrawText(string text, int x, int y, int fontSize, Color color)
@@ -93,7 +84,7 @@ public class UiFont : IDisposable
     private bool TryGetFontForSize(int fontSize, out Font font)
     {
         font = default;
-        if (_disposed || !_fontFileExists || string.IsNullOrEmpty(_fontPath) || !Raylib.IsWindowReady())
+        if (_disposed || _fontPath is null || !Raylib.IsWindowReady())
             return false;
 
         float dpiScale = GetDpiScale();

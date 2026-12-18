@@ -250,5 +250,5 @@ Cơ chế xử lý lực đẩy hoạt động tất định theo từng bước
 
 * **`GameSessionController`**: Giữ tham chiếu tới `GameState`, `CommandManager`, `IBotStrategy` và điều phối các thao tác nghiệp vụ chính (`StartMatch`, `SelectEntity`, `TryMove`, `TryUseAbility`, `Undo`, `EndTurn`, `Restart`).
 * **`InputHandler`**: Ánh xạ tọa độ chuột trên cửa sổ Raylib sang tọa độ lưới `GridPosition` dựa trên kích thước ô và lề bản đồ.
-* **`BoardRenderer`** và **`HudRenderer`**: Đọc dữ liệu chỉ đọc từ `GameState` và `PushResolutionResult` để vẽ lưới, thực thể, đường dự báo và thông số trận đấu mà không trực tiếp thay đổi trạng thái nghiệp vụ; sử dụng chung **`UiFont`** (`assets/fonts/ui.ttf`, lọc `TextureFilter.Trilinear` + mipmaps, bật khử răng cưa `ConfigFlags.Msaa4xHint`) để hiển thị chữ và hình khối sắc nét.
+* **`BoardRenderer`** và **`HudRenderer`** đọc `GameState` và `PushResolutionResult` để vẽ bàn cờ, quân, đường dự báo và thông số trận đấu. `BoardSprites` nạp ảnh quân và địa hình từ `assets/sprites`. Hai bộ vẽ dùng chung `UiFont` để đọc Segoe UI từ thư mục font hệ thống trên Windows. Nếu thiếu font, game dùng font mặc định của raylib.
 * **`SpriteSheetAnimator`**: Đăng ký lắng nghe `GameEventBus` để nạp và chạy các khung hình hiệu ứng đồ họa từ thư mục `assets/vfx/` với chế độ lọc `TextureFilter.Point`.

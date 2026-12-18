@@ -1,5 +1,4 @@
 using System.Numerics;
-using Game.Domain.Board.Tiles;
 using Game.Domain.Commands;
 using Game.Domain.Common;
 using Game.Domain.Entities;
@@ -32,6 +31,7 @@ public class BoardRenderer
     }
 
     public void Draw(
+        BoardSprites sprites,
         GameState state,
         Entity? selectedEntity,
         bool isAbilityMode = false,
@@ -40,115 +40,114 @@ public class BoardRenderer
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        // 1. Tiles + 2. Move / Ability Highlights
+        for (int r = 0; r < state.Map.Rows; r++)
+        {
+            for (int c = 0; c < state.Map.Cols; c++)
+            {
+                var tile = state.Map.GetTile(new GridPosition(r, c));
+                sprites.DrawTile(tile, _originX + c * _tileSize, _originY + r * _tileSize, _tileSize);
+            }
+        }
+
+        if (matchResult == MatchResult.Ongoing && !state.IsGameOver && selectedEntity is not null)
+            DrawTargets(state, selectedEntity, isAbilityMode);
+
+        foreach (var entity in state.Entities)
+        {
+            if (entity.IsAlive)
+                DrawUnit(sprites, entity, entity == selectedEntity, isAbilityMode, state.Config.StunnedAPReduction);
+        }
+
+        if (preview is not null)
+            DrawPreview(state, preview);
+    }
+
+    private void DrawTargets(GameState state, Entity unit, bool abilityMode)
+    {
+        if (!abilityMode)
+        {
+            if (state.TurnManager.CanEntityAct(unit, MoveCommand.MoveAPCost))
+            {
+                foreach (var pos in MoveCommand.GetReachableTiles(unit, state))
+                    Highlight(pos, new Color(52, 245, 139, 125));
+            }
+            return;
+        }
+
+        var ability = unit.PrimaryAbility;
+        if (ability is null || !state.TurnManager.CanEntityUseAbility(unit, ability.APCost))
+            return;
+
         for (int r = 0; r < state.Map.Rows; r++)
         {
             for (int c = 0; c < state.Map.Cols; c++)
             {
                 var pos = new GridPosition(r, c);
-                var tile = state.Map.GetTile(pos);
-                int x = _originX + c * _tileSize;
-                int y = _originY + r * _tileSize;
-
-                Color fillColor = tile switch
-                {
-                    NormalTile => Color.LightGray,
-                    PillarTile => Color.DarkGray,
-                    ChasmTile => new Color(20, 20, 35, 255),
-                    CrackedTile => new Color(155, 118, 83, 255),
-                    _ => Color.LightGray
-                };
-
-                Raylib.DrawRectangle(x, y, _tileSize, _tileSize, fillColor);
-
-                if (tile is PillarTile)
-                {
-                    int inset = _tileSize / 5;
-                    Raylib.DrawRectangle(x + inset, y + inset, _tileSize - inset * 2, _tileSize - inset * 2, Color.Gray);
-                }
-                else if (tile is CrackedTile)
-                {
-                    var crackColor = new Color(65, 45, 30, 255);
-                    Raylib.DrawLineEx(new Vector2(x + 8, y + 10), new Vector2(x + _tileSize / 2f, y + _tileSize / 2f), 2f, crackColor);
-                    Raylib.DrawLineEx(new Vector2(x + _tileSize / 2f, y + _tileSize / 2f), new Vector2(x + _tileSize - 10, y + _tileSize - 8), 2f, crackColor);
-                    Raylib.DrawLineEx(new Vector2(x + _tileSize - 12, y + 14), new Vector2(x + _tileSize / 2f - 4, y + _tileSize / 2f + 6), 2f, crackColor);
-                }
-
-                Raylib.DrawRectangleLines(x, y, _tileSize, _tileSize, Color.Gray);
-
-                if (matchResult == MatchResult.Ongoing && selectedEntity is not null)
-                {
-                    if (isAbilityMode)
-                    {
-                        var ability = selectedEntity.PrimaryAbility;
-                        if (ability is not null
-                            && state.TurnManager.CanEntityUseAbility(selectedEntity, ability.APCost)
-                            && ability.CanTarget(state, selectedEntity, pos))
-                        {
-                            Raylib.DrawRectangle(x, y, _tileSize, _tileSize, new Color(235, 110, 60, 110));
-                        }
-                    }
-                    else if (new MoveCommand(selectedEntity.Id, pos).CanExecute(state))
-                    {
-                        Raylib.DrawRectangle(x, y, _tileSize, _tileSize, new Color(80, 200, 120, 90));
-                    }
-                }
+                if (ability.CanTarget(state, unit, pos))
+                    Highlight(pos, new Color(255, 125, 42, 145));
             }
         }
+    }
 
-        // 3. Alive Entities
-        foreach (var entity in state.Entities.Where(e => e.IsAlive))
+    private void Highlight(GridPosition pos, Color color)
+    {
+        int x = _originX + pos.Col * _tileSize;
+        int y = _originY + pos.Row * _tileSize;
+        Raylib.DrawRectangle(x + 1, y + 1, _tileSize - 2, _tileSize - 2, color);
+    }
+
+    private void DrawUnit(BoardSprites sprites, Entity unit, bool selected, bool abilityMode, int stunReduction)
+    {
+        int x = _originX + unit.Position.Col * _tileSize;
+        int y = _originY + unit.Position.Row * _tileSize;
+        int pad = Math.Max(3, _tileSize / 18);
+        if (selected)
         {
-            int x = _originX + entity.Position.Col * _tileSize;
-            int y = _originY + entity.Position.Row * _tileSize;
-            int cx = x + _tileSize / 2;
-            int cy = y + _tileSize / 2;
-            float radius = _tileSize * 0.34f;
-
-            Color teamColor = entity.Team == TeamType.Player ? Color.Blue : Color.Red;
-            Raylib.DrawCircle(cx, cy, radius, teamColor);
-
-            if (entity == selectedEntity)
-            {
-                Color selectColor = isAbilityMode ? Color.Orange : Color.Yellow;
-                Raylib.DrawCircleLines(cx, cy, radius + 4f, selectColor);
-                Raylib.DrawCircleLines(cx, cy, radius + 3f, selectColor);
-            }
-
-            float scale = _tileSize / 72f;
-            int codeSize = Math.Clamp((int)MathF.Round(15 * scale), 12, 26);
-            int hpSize = Math.Clamp((int)MathF.Round(13 * scale), 10, 22);
-            int apSize = Math.Clamp((int)MathF.Round(12 * scale), 9, 20);
-            int tagSize = Math.Clamp((int)MathF.Round(11 * scale), 9, 18);
-
-            string codeText = entity.Config.TypeCode;
-            int codeWidth = MeasureText(codeText, codeSize);
-            DrawText(codeText, cx - codeWidth / 2, cy - (int)MathF.Round(20 * scale), codeSize, Color.White);
-
-            string hpText = $"HP:{entity.CurrentHP}";
-            int hpWidth = MeasureText(hpText, hpSize);
-            DrawText(hpText, cx - hpWidth / 2, cy - (int)MathF.Round(3 * scale), hpSize, Color.White);
-
-            string apText = $"AP:{entity.APUsedThisTurn}/{entity.GetEffectiveMaxAP(state.Config.StunnedAPReduction)}";
-            int apWidth = MeasureText(apText, apSize);
-            DrawText(apText, cx - apWidth / 2, cy + (int)MathF.Round(12 * scale), apSize, Color.Yellow);
-
-            if (entity.IsStunned)
-            {
-                DrawText("STUN", x + 4, y + 3, tagSize, Color.Gold);
-            }
-
-            if (entity.IsAnchored)
-            {
-                DrawText("ANCHOR", x + 4, y + _tileSize - tagSize - 3, tagSize, Color.SkyBlue);
-            }
+            var rect = new Rectangle(x + 1, y + 1, _tileSize - 2, _tileSize - 2);
+            Raylib.DrawRectangleLinesEx(rect, pad - 1, abilityMode ? Color.Orange : Color.Yellow);
         }
 
-        // 4. Push Preview Overlay
-        if (preview is not null)
+        int size = _tileSize * 4 / 5;
+        int cx = x + _tileSize / 2;
+        if (!sprites.TryDrawUnit(unit, cx - size / 2, y + pad, size))
         {
-            DrawPreview(state, preview);
+            var color = unit.Team == TeamType.Player ? Color.Blue : Color.Red;
+            Raylib.DrawCircle(cx, y + size / 2 + pad, size / 3f, color);
+            int fontSize = Math.Max(12, size / 3);
+            string code = unit.Config.TypeCode;
+            DrawText(code, cx - MeasureText(code, fontSize) / 2, y + (size - fontSize) / 2 + pad, fontSize, Color.White);
         }
+
+        int barWidth = _tileSize - 4 * pad;
+        int hpWidth = barWidth * 2 / 3;
+        int barY = y + _tileSize - pad * 2 - 1;
+        int barX = x + 2 * pad;
+        int maxAp = unit.GetEffectiveMaxAP(stunReduction);
+        DrawSegments(barX, barY, hpWidth, pad, unit.CurrentHP, unit.Config.MaxHP, new Color(92, 245, 161, 255));
+        DrawSegments(barX + hpWidth + 2, barY, barWidth - hpWidth - 2, pad, maxAp - unit.APUsedThisTurn, maxAp, Color.Gold);
+
+        if (unit.IsStunned)
+            DrawStatus("STUN", x + pad, y + pad, Color.Gold);
+        if (unit.IsAnchored)
+            DrawStatus("ANCHOR", x + pad, barY - Math.Max(10, _tileSize / 6) - 4, Color.SkyBlue);
+    }
+
+    private static void DrawSegments(int x, int y, int width, int height, int value, int max, Color color)
+    {
+        Raylib.DrawRectangle(x - 1, y - 1, width + 2, height + 2, new Color(20, 22, 43, 255));
+        for (int i = 0; i < max; i++)
+        {
+            int left = i * width / max;
+            int right = (i + 1) * width / max;
+            Raylib.DrawRectangle(x + left, y, right - left - 1, height, i < value ? color : Color.DarkGray);
+        }
+    }
+
+    private void DrawStatus(string text, int x, int y, Color color)
+    {
+        int size = Math.Max(10, _tileSize / 6);
+        Raylib.DrawRectangle(x, y, MeasureText(text, size) + 4, size + 2, new Color(20, 22, 43, 235));
+        DrawText(text, x + 2, y + 1, size, color);
     }
 
     private void DrawPreview(GameState state, PushResolutionResult preview)

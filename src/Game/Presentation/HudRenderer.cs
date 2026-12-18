@@ -11,6 +11,17 @@ public class HudRenderer
     private const int DefaultScreenHeight = 600;
     private const float ReferencePanelWidth = 261f;
 
+    private static readonly string[] Controls =
+    [
+        "Left Click: Select / Act",
+        "[1] / Right: Ability Mode",
+        "[Z]: Undo in Turn",
+        "[Space]: End Turn",
+        "[P]: 1P/2P | [B]: Bot",
+        "[M] / [F1-F3]: Switch Map",
+        "[R]: Restart Match"
+    ];
+
     private readonly UiFont? _uiFont;
 
     public HudRenderer(UiFont? uiFont = null)
@@ -125,7 +136,7 @@ public class HudRenderer
             y += Scale(20, scale);
 
             string hpText = $"HP: {selectedEntity.CurrentHP}/{selectedEntity.Config.MaxHP}";
-            string apText = $"AP: {selectedEntity.APUsedThisTurn}/{selectedEntity.GetEffectiveMaxAP(state.Config.StunnedAPReduction)}";
+            string apText = $"AP used: {selectedEntity.APUsedThisTurn}/{selectedEntity.GetEffectiveMaxAP(state.Config.StunnedAPReduction)}";
             DrawText(hpText, x, y, bodySize, Color.RayWhite);
             int apX = Math.Max(x + Scale(112, scale), x + MeasureText(hpText, bodySize) + Scale(18, scale));
             DrawText(apText, apX, y, bodySize, Color.Yellow);
@@ -173,19 +184,8 @@ public class HudRenderer
         DrawText("CONTROLS", x, y, sectionSize, Color.Gold);
         y += Scale(25, scale);
 
-        string[] controls =
-        [
-            "Left Click: Select / Act",
-            "[1] / Right: Ability Mode",
-            "[Z]: Undo in Turn",
-            "[Space]: End Turn",
-            "[P]: 1P/2P | [B]: Bot",
-            "[M] / [F1-F3]: Switch Map",
-            "[R]: Restart Match"
-        ];
-
         int controlStep = Scale(21, scale);
-        foreach (string line in controls)
+        foreach (string line in Controls)
         {
             DrawText(line, x, y, bodySize, Color.LightGray);
             y += controlStep;
